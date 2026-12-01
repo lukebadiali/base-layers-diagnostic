@@ -62,7 +62,10 @@ export function buildChunks(form: ParsedForm, desc: Description, leads: string[]
         "Still pending",
         form.recommendations
           .filter((r) => r.agreed === "pending")
-          .map((r) => (r.area ? `${r.area}: ${r.recommendation}` : r.recommendation)),
+          .map((r) => {
+            const text = r.area ? `${r.area}: ${r.recommendation}` : r.recommendation;
+            return r.agreedNote ? `${text} (form says: "${r.agreedNote}")` : text;
+          }),
       ),
     ),
     tags: {},
@@ -96,18 +99,25 @@ export function buildChunks(form: ParsedForm, desc: Description, leads: string[]
       : (desc.recommendationAreas.find((x) => x.index === i)?.topicArea ?? "Other");
     chunks.push({
       kind: "recommendation",
-      text: join(header, `Recommendation on ${area}. Status: ${AGREED_LABEL[r.agreed]}.\n${r.recommendation}`),
+      // The form's own Agreed? wording goes in beside the label: "Partly. Trading
+      // name still open" says what is and is not settled, which the label alone loses.
+      text: join(
+        header,
+        `Recommendation on ${area}. Status: ${AGREED_LABEL[r.agreed]}.` +
+          (r.agreedNote ? ` The form's Agreed? column says: "${r.agreedNote}".` : "") +
+          `\n${r.recommendation}`,
+      ),
       tags: { topicArea: area, recommendation: r.recommendation, agreedStatus: r.agreed },
     });
   });
 
   const n = form.nextSession;
-  if (n.date || n.focus || n.preparation) {
+  if (n.date || n.dateNote || n.focus || n.preparation) {
     chunks.push({
       kind: "next_session",
       text: join(
         header,
-        n.date && `Next session date: ${n.date}`,
+        n.date || n.dateNote ? `Next session date: ${[n.date, n.dateNote].filter(Boolean).join(" ")}` : "",
         n.focus && `Next session focus: ${n.focus}`,
         n.preparation && `Preparation needed: ${n.preparation}`,
       ),

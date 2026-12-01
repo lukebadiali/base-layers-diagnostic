@@ -6,7 +6,8 @@
 // knowledgeConfig/access { clientAccess: true } is set.
 import { functions, httpsCallable } from "../firebase/functions.js";
 
-const ingestCallable = httpsCallable(functions, "knowledgeIngest", { timeout: 130_000 });
+// Just over the server's 540s limit, so the server's own error arrives first.
+const ingestCallable = httpsCallable(functions, "knowledgeIngest", { timeout: 550_000 });
 const askCallable = httpsCallable(functions, "knowledgeAsk", { timeout: 70_000 });
 const uploadsCallable = httpsCallable(functions, "knowledgeUploads");
 const coverageCallable = httpsCallable(functions, "knowledgeCoverage");

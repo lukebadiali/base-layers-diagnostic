@@ -52,3 +52,31 @@ describe("buildChunks", () => {
     expect(recs[3]).toContain("Status: status not recorded.");
   });
 });
+
+describe("buildChunks with the form's own Agreed? wording and a date note", () => {
+  const noted = buildChunks(
+    {
+      ...form,
+      recommendations: [
+        { area: "Pricing", recommendation: "Move to fixed fees.", agreed: "pending", agreedNote: "Partly. Floor not yet proven" },
+      ],
+      nextSession: { date: "2026-12-02", focus: "Review results", preparation: "", dateNote: "(monthly call)" },
+    },
+    desc,
+    ["Luke"],
+  );
+
+  it("puts the wording beside the status label, and in the pending list", () => {
+    const rec = noted.find((c) => c.kind === "recommendation")!.text;
+    expect(rec).toContain(
+      'Status: PENDING (not yet decided). The form\'s Agreed? column says: "Partly. Floor not yet proven".\nMove to fixed fees.',
+    );
+    expect(noted.find((c) => c.kind === "overview")!.text).toContain(
+      '- Pricing: Move to fixed fees. (form says: "Partly. Floor not yet proven")',
+    );
+  });
+
+  it("keeps the date note in the next-session chunk", () => {
+    expect(noted.find((c) => c.kind === "next_session")!.text).toContain("Next session date: 2026-12-02 (monthly call)");
+  });
+});

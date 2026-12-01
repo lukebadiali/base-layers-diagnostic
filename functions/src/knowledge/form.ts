@@ -44,6 +44,19 @@ export function parsePillar(raw: string): { pillar: PillarKey; pillarName: strin
   return { pillar: String(n) as PillarKey, pillarName: m[2].trim() };
 }
 
+/**
+ * Splits a date cell into its leading DD/MM/YYYY date and any note after it.
+ * Real forms add context after the date: Luke's first real one (24 Nov 2026)
+ * had "02/12/2026 (BeDeveloped X Octopus monthly call)". date is "" when the
+ * cell does not start with a date; it throws only on an impossible date.
+ */
+export function splitDateCell(raw: string, field: string): { date: string; note: string } {
+  const t = clean(raw);
+  const m = /^(\d{1,2}[/.-]\d{1,2}[/.-]\d{4})(?![\d/.-])\s*(.*)$/s.exec(t);
+  if (!m) return { date: "", note: t };
+  return { date: parseUkDate(m[1], field), note: m[2].replace(/^[\s,;:–-]+/, "").trim() };
+}
+
 /** DD/MM/YYYY (or with - or .) to YYYY-MM-DD. Empty stays empty. */
 export function parseUkDate(raw: string, field: string): string {
   const t = clean(raw);
@@ -65,6 +78,14 @@ export function parseAgreed(raw: string): AgreedStatus {
   if (["y", "yes", "agreed", "\u2713", "\u2714"].includes(first)) return "yes";
   if (["n", "no", "declined", "rejected"].includes(first) || t.startsWith("not agreed")) return "no";
   return "pending";
+}
+
+/** The Agreed? cell's wording, kept when it says more than a bare status word. */
+export function agreedNoteFor(raw: string): string {
+  const t = clean(raw);
+  if (!t) return "";
+  const bare = /^(y|yes|n|no|agreed|not agreed|declined|rejected|pending|tbc|open|\u2713|\u2714)[.!]?$/i;
+  return bare.test(t) ? "" : t;
 }
 
 function splitList(raw: string): string[] {
@@ -93,8 +114,11 @@ export function parseSessionForm(blocks: DocxBlock[]): ParsedForm {
 
   const client = details.get("client") ?? "";
   if (!client) throw new FormError("Client field is empty");
-  const sessionDate = parseUkDate(details.get("date") ?? "", "Date");
-  if (!sessionDate) throw new FormError("Date field is empty");
+  const dateRaw = details.get("date") ?? "";
+  const sessionDate = splitDateCell(dateRaw, "Date").date;
+  if (!sessionDate) {
+    throw new FormError(dateRaw ? `Date must start with DD/MM/YYYY, got "${dateRaw}"` : "Date field is empty");
+  }
 
   const summary = keyValues((tables.summary ?? []).flat()).get("summary") ?? "";
 
@@ -112,11 +136,20 @@ export function parseSessionForm(blocks: DocxBlock[]): ParsedForm {
   for (const rows of tables.recommendations ?? []) {
     for (const r of rows.slice(1)) {
       const recommendation = clean(r[1]);
-      if (recommendation) recommendations.push({ area: clean(r[0]), recommendation, agreed: parseAgreed(r[2] ?? "") });
+      if (!recommendation) continue;
+      const agreedNote = agreedNoteFor(r[2] ?? "");
+      recommendations.push({
+        area: clean(r[0]),
+        recommendation,
+        agreed: parseAgreed(r[2] ?? ""),
+        ...(agreedNote ? { agreedNote } : {}),
+      });
     }
   }
 
   const next = keyValues((tables.next ?? []).flat());
+  // The next-session date is informational: a note or "TBC" never fails the upload.
+  const nextDate = splitDateCell(next.get("date") ?? "", "Next session date");
 
   return {
     pillar,
@@ -130,9 +163,10 @@ export function parseSessionForm(blocks: DocxBlock[]): ParsedForm {
     discussion,
     recommendations,
     nextSession: {
-      date: parseUkDate(next.get("date") ?? "", "Next session date"),
+      date: nextDate.date,
       focus: next.get("focus") ?? "",
       preparation: next.get("preparation needed") ?? "",
+      ...(nextDate.note ? { dateNote: nextDate.note } : {}),
     },
   };
 }

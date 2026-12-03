@@ -2,7 +2,7 @@
 // a context line (client, pillar, session, date, BeDeveloped lead) so a
 // chunk read on its own still says where it came from.
 
-import { topicAreasFor, type Chunk, type Description, type ParsedForm } from "./types";
+import { canonicalArea, type Chunk, type Description, type ParsedForm } from "./types";
 
 // Spelled out so the answerer cannot blur them: on 17 Nov "Not agreed" was
 // read as a ban in force and "Pending" as "agreed in principle".
@@ -22,7 +22,10 @@ function join(...parts: string[]): string {
 }
 
 export function buildChunks(form: ParsedForm, desc: Description, leads: string[]): Chunk[] {
-  const pillarLabel = form.pillar === "review" ? "Review" : `Pillar ${form.pillar}: ${form.pillarName}`;
+  const isReview = form.pillar === "review";
+  const pillarLabel = isReview
+    ? `Review${form.pillarName && form.pillarName !== "Review" ? `: ${form.pillarName}` : ""}`
+    : `Pillar ${form.pillar}: ${form.pillarName}`;
   const header = [
     `Client: ${form.client}`,
     pillarLabel,
@@ -92,18 +95,19 @@ export function buildChunks(form: ParsedForm, desc: Description, leads: string[]
     });
   });
 
-  const known = topicAreasFor(form.pillar).map((a) => a.toLowerCase());
+  // The row's own Area label is the tag whenever it is one of this form's
+  // areas; only a typed-in or "Other" row is left to the describer.
   form.recommendations.forEach((r, i) => {
-    const area = known.includes(r.area.toLowerCase())
-      ? r.area
-      : (desc.recommendationAreas.find((x) => x.index === i)?.topicArea ?? "Other");
+    const area =
+      canonicalArea(form.pillar, r.area) ||
+      (desc.recommendationAreas.find((x) => x.index === i)?.topicArea ?? "Other");
     chunks.push({
       kind: "recommendation",
       // The form's own Agreed? wording goes in beside the label: "Partly. Trading
       // name still open" says what is and is not settled, which the label alone loses.
       text: join(
         header,
-        `Recommendation on ${area}. Status: ${AGREED_LABEL[r.agreed]}.` +
+        `${isReview ? "Review finding or recommendation" : "Recommendation"} on ${area}. Status: ${AGREED_LABEL[r.agreed]}.` +
           (r.agreedNote ? ` The form's Agreed? column says: "${r.agreedNote}".` : "") +
           `\n${r.recommendation}`,
       ),

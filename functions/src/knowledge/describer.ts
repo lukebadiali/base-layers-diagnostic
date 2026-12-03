@@ -12,7 +12,7 @@
 
 import { z } from "zod";
 import { openaiPost, type OpenAIConfig } from "./openai";
-import { topicAreasFor, type Description, type ParsedForm } from "./types";
+import { canonicalArea, topicAreasFor, type Description, type ParsedForm } from "./types";
 
 export interface DescribeResult {
   description: Description;
@@ -127,8 +127,7 @@ function formForPrompt(form: ParsedForm): string {
 /** Clamp model output to the form: valid indexes, known topic areas only. */
 export function normaliseDescription(raw: unknown, form: ParsedForm): Description {
   const d = DescriptionSchema.parse(raw);
-  const areas = topicAreasFor(form.pillar);
-  const canon = (a: string) => areas.find((x) => x.toLowerCase() === a.trim().toLowerCase()) ?? "Other";
+  const canon = (a: string) => canonicalArea(form.pillar, a) || "Other";
   return {
     ...d,
     topicAreaKeyPoints: d.topicAreaKeyPoints.map((t) => ({ ...t, area: canon(t.area) })),

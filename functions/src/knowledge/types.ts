@@ -80,11 +80,13 @@ export interface Chunk {
 }
 
 /**
- * Topic areas per pillar, for matching rows to areas. Pillar 1 comes from
- * Luke's form and is confirmed; Pillars 2-10 are drafts until his forms
- * for those pillars arrive.
+ * Topic areas per pillar: the Area rows of section 3 on each pillar's
+ * Session Capture Form, copied exactly from Luke's templates in the
+ * "AI Tool framework" OneDrive folder (read 3 Dec 2026). Every form also has
+ * an "Other" row, which is the fallback here. The Review form's areas are
+ * the ten Base Layers, so a review finding is tagged with the pillar it is about.
  */
-export const TOPIC_AREAS: Record<Exclude<PillarKey, "review">, string[]> = {
+export const TOPIC_AREAS: Record<PillarKey, string[]> = {
   "1": [
     "Ideal Customer Profile",
     "Market segmentation",
@@ -95,72 +97,130 @@ export const TOPIC_AREAS: Record<Exclude<PillarKey, "review">, string[]> = {
     "Pricing and value",
   ],
   "2": [
-    "Value proposition",
-    "Commercial narrative",
-    "Messaging architecture",
-    "Differentiation and point of view",
-    "Cost of inaction",
-    "Proof and outcomes",
+    "Core value proposition",
+    "Quantified value",
+    "Differentiation",
+    "Why change and why now",
+    "Messaging hierarchy",
+    "ICP and persona variants",
+    "Objection pre-emption",
+    "Commercial storytelling",
+    "Executive articulation",
+    "Case studies and proof",
+    "Sales materials",
   ],
   "3": [
-    "Channel mix",
-    "Outbound",
-    "Inbound",
-    "Events",
-    "Cadences and sequences",
-    "Behavioural drivers",
-    "Lead quality and volume",
+    "Outbound prospecting",
+    "Inbound demand and thought leadership",
+    "ABM and ABS",
+    "Buying intent signals",
+    "Event and community demand",
+    "Lead qualification and scoring",
+    "Multi-channel sequencing",
   ],
   "4": [
-    "Sales process",
-    "Discovery",
-    "Qualification",
-    "Solution selling",
-    "Objection handling",
-    "Negotiation and closing",
-    "Proposals and procurement",
-    "Enablement and coaching",
+    "Sales methodology",
+    "Discovery and qualification",
+    "Pipeline stages and deal progression",
+    "Forecasting inputs",
+    "Objection handling and negotiation",
+    "Call coaching (CLEAR)",
+    "Pitch decks and presentations",
+    "Proposals and SOWs",
+    "Collateral and case studies",
   ],
-  "5": ["Stages and exit criteria", "Conversion rates", "Velocity and cycle time", "Pipeline coverage", "Stalled deals"],
-  "6": ["CRM", "Data quality", "Playbooks", "Forecasting", "Funnel metrics", "Reporting and dashboards"],
+  "5": [
+    "Funnel design and exit criteria",
+    "Qualification consistency",
+    "Conversion rates",
+    "Sales velocity",
+    "Pipeline health",
+    "Deal leakage",
+    "Forecast accuracy",
+    "Bottlenecks",
+  ],
+  "6": [
+    "CRM architecture",
+    "Data structure, hygiene and governance",
+    "Sales automation and workflows",
+    "Reporting dashboards and KPIs",
+    "Tech stack and integration",
+    "Process standardisation (SOPs)",
+    "Cross-functional alignment",
+    "Pitch deck, information pack and proposal review",
+  ],
   "7": [
-    "Campaign planning",
-    "Content strategy",
-    "Brand and thought leadership",
-    "Founder brand",
-    "Case studies and social proof",
-    "Campaign measurement",
+    "Shared objectives and revenue alignment",
+    "Buyer journey",
+    "Campaign planning with sales input",
+    "Messaging consistency",
+    "Lead hand-off and feedback loops",
+    "Shared KPIs",
+    "Communication rhythms",
   ],
   "8": [
-    "Partner strategy",
-    "Channel partners",
-    "Alliances and joint ventures",
-    "Referral networks",
-    "Partner enablement",
-    "Industry presence",
+    "Executive relationships",
+    "Channel strategy",
+    "Strategic alliances (co-sell and co-market)",
+    "Partner onboarding and enablement",
+    "Revenue share structures",
+    "Ecosystem development",
+    "Joint value propositions",
   ],
   "9": [
-    "Onboarding",
-    "Retention and churn",
-    "Upsell and cross-sell",
-    "Key accounts",
-    "Advocacy",
-    "Customer satisfaction",
-    "Renewals",
+    "Onboarding and activation",
+    "Customer health scoring",
+    "Churn reduction",
+    "Expansion (upsell and cross-sell)",
+    "Customer lifecycle management",
+    "Value realisation",
+    "Feedback loops and NPS",
+    "Referral generation",
+    "Strategic networking",
   ],
   "10": [
-    "Pricing strategy",
-    "Margins",
-    "Cost of acquisition",
-    "Lifetime value",
+    "Revenue model",
+    "Pricing and packaging",
     "Unit economics",
-    "Sales and marketing ROI",
-    "Revenue scenarios",
+    "Margin and profitability",
+    "Sales compensation",
+    "Forecasting and scenarios",
+    "Growth vs efficiency",
+    "Exit growth strategy",
+    "Target realisation post deal",
+  ],
+  review: [
+    "1. Strategy, ICP & Market Positioning",
+    "2. Value Proposition & Commercial Narrative",
+    "3. Demand Generation & Behavioural Drivers",
+    "4. Sales Execution & Enablement",
+    "5. Pipeline Architecture & Conversion",
+    "6. Revenue Operations & Systems",
+    "7. Marketing Campaigning & Alignment",
+    "8. Partnerships & Channel Development",
+    "9. Customer Success, Retention & Expansion",
+    "10. Financial & Commercial Modelling",
   ],
 };
 
 export function topicAreasFor(pillar: PillarKey): string[] {
-  return pillar === "review" ? [] : TOPIC_AREAS[pillar];
+  return TOPIC_AREAS[pillar];
+}
+
+/** Comparison key for area names: case, "&" vs "and", and punctuation do not matter. */
+function areaKey(s: string): string {
+  return s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * The template's own name for an area as written on a form row or by the
+ * describer, or "" when it is not one of this pillar's areas. A consultant
+ * typing "ABM & ABS" still matches "ABM and ABS".
+ */
+export function canonicalArea(pillar: PillarKey, raw: string): string {
+  const k = areaKey(raw);
+  if (!k) return "";
+  return TOPIC_AREAS[pillar].find((a) => areaKey(a) === k) ?? "";
 }
 
 /** BeDeveloped staff, for the "BeDeveloped lead" tag. */

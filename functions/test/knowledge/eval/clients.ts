@@ -85,7 +85,7 @@ export const PILLAR_NAMES: Record<Exclude<PillarKey, "review">, string> = {
   "4": "Sales Execution & Enablement",
   "5": "Pipeline Architecture & Conversion",
   "6": "Revenue Operations & Systems",
-  "7": "Aligning Marketing Campaigning",
+  "7": "Marketing Campaigning & Alignment",
   "8": "Partnerships & Channel Development",
   "9": "Customer Success, Retention & Expansion",
   "10": "Financial & Commercial Modelling",

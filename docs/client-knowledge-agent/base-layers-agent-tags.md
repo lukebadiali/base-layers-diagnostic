@@ -1,4 +1,4 @@
-- Overview: We propose 39 tags and 66 topic areas for the agent's upload process, ready for you to sign off. Pillar 1 comes from Luke's Session Capture Form. The other nine pillars are drafts from the platform's pillar definitions until their forms exist.
+- Overview: We propose 39 tags and 82 topic areas (plus the ten Base Layers on the Review form) for the agent's upload process, ready for you to sign off. The topic areas come from Luke's Session Capture Forms for all ten pillars and the Review.
 
 - Decisions needed:
   - How does a new form update an older one? On the 27 October call we agreed that a re-upload under the same name replaces the document. The form says each upload adds to the client's record, and that a row stays blank if it was not discussed. Replacing the whole document would wipe every blank row's earlier advice. Recommendation: keep every form as a dated record. For each client, pillar and topic area, the latest agreed row is the current position. Blank rows change nothing, and older rows are returned only when someone asks for the history.
@@ -52,19 +52,19 @@
   - Open questions: anything left unresolved or still to be decided.
   - Client context: background on the client's business, market or situation that frames the advice.
 
-- Topic areas (only Pillar 1 is confirmed; the rest are drafts until Luke's forms replace them):
-  - 1. Strategy, ICP & Market Positioning: Ideal Customer Profile; Market segmentation; Positioning and differentiation; Category framing; Competitive landscape; Commercial strategy; Pricing and value; Other
-  - 2. Value Proposition & Commercial Narrative (draft): Value proposition; Commercial narrative; Messaging architecture; Differentiation and point of view; Cost of inaction; Proof and outcomes
-  - 3. Demand Generation & Behavioural Drivers (draft): Channel mix; Outbound; Inbound; Events; Cadences and sequences; Behavioural drivers; Lead quality and volume
-  - 4. Sales Execution & Enablement (draft): Sales process; Discovery; Qualification; Solution selling; Objection handling; Negotiation and closing; Proposals and procurement; Enablement and coaching
-  - 5. Pipeline Architecture & Conversion (draft): Stages and exit criteria; Conversion rates; Velocity and cycle time; Pipeline coverage; Stalled deals
-  - 6. Revenue Operations & Systems (draft): CRM; Data quality; Playbooks; Forecasting; Funnel metrics; Reporting and dashboards
-  - 7. Aligning Marketing Campaigning (draft): Campaign planning; Content strategy; Brand and thought leadership; Founder brand; Case studies and social proof; Campaign measurement
-  - 8. Partnerships & Channel Development (draft): Partner strategy; Channel partners; Alliances and joint ventures; Referral networks; Partner enablement; Industry presence
-  - 9. Customer Success, Retention & Expansion (draft): Onboarding; Retention and churn; Upsell and cross-sell; Key accounts; Advocacy; Customer satisfaction; Renewals
-  - 10. Financial & Commercial Modelling (draft): Pricing strategy; Margins; Cost of acquisition; Lifetime value; Unit economics; Sales and marketing ROI; Revenue scenarios
+- Topic areas: the Area rows of section 3 on each pillar's Session Capture Form, taken from Luke's templates in the "AI Tool framework" folder on 3 Dec 2026. Every form also has an "Other" row, which the AI matches to the nearest area.
+  - 1. Strategy, ICP & Market Positioning: Ideal Customer Profile; Market segmentation; Positioning and differentiation; Category framing; Competitive landscape; Commercial strategy; Pricing and value
+  - 2. Value Proposition & Commercial Narrative: Core value proposition; Quantified value; Differentiation; Why change and why now; Messaging hierarchy; ICP and persona variants; Objection pre-emption; Commercial storytelling; Executive articulation; Case studies and proof; Sales materials
+  - 3. Demand Generation & Behavioural Drivers: Outbound prospecting; Inbound demand and thought leadership; ABM and ABS; Buying intent signals; Event and community demand; Lead qualification and scoring; Multi-channel sequencing
+  - 4. Sales Execution & Enablement: Sales methodology; Discovery and qualification; Pipeline stages and deal progression; Forecasting inputs; Objection handling and negotiation; Call coaching (CLEAR); Pitch decks and presentations; Proposals and SOWs; Collateral and case studies
+  - 5. Pipeline Architecture & Conversion: Funnel design and exit criteria; Qualification consistency; Conversion rates; Sales velocity; Pipeline health; Deal leakage; Forecast accuracy; Bottlenecks
+  - 6. Revenue Operations & Systems: CRM architecture; Data structure, hygiene and governance; Sales automation and workflows; Reporting dashboards and KPIs; Tech stack and integration; Process standardisation (SOPs); Cross-functional alignment; Pitch deck, information pack and proposal review
+  - 7. Marketing Campaigning & Alignment: Shared objectives and revenue alignment; Buyer journey; Campaign planning with sales input; Messaging consistency; Lead hand-off and feedback loops; Shared KPIs; Communication rhythms
+  - 8. Partnerships & Channel Development: Executive relationships; Channel strategy; Strategic alliances (co-sell and co-market); Partner onboarding and enablement; Revenue share structures; Ecosystem development; Joint value propositions
+  - 9. Customer Success, Retention & Expansion: Onboarding and activation; Customer health scoring; Churn reduction; Expansion (upsell and cross-sell); Customer lifecycle management; Value realisation; Feedback loops and NPS; Referral generation; Strategic networking
+  - 10. Financial & Commercial Modelling: Revenue model; Pricing and packaging; Unit economics; Margin and profitability; Sales compensation; Forecasting and scenarios; Growth vs efficiency; Exit growth strategy; Target realisation post deal
+  - Review (30-Day Commercial Audit): the ten Base Layers above, one row each, so each review finding is tagged with the pillar it is about.
   - Subjects that span pillars: pricing (1, 4 and 10), differentiation (1 and 2) and case studies (2, 7 and 9). Content takes every topic area it touches, and the document's own pillar is its primary tag.
-  - Review document: no topic areas yet, because we have not seen one.
 
 - Associated terms: George's library of about 500 terms attaches to the topic areas above, so a client's wording still finds the right content.
   - Example for Ideal Customer Profile: job titles, primary organisations

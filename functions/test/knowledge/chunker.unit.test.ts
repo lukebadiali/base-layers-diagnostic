@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildChunks } from "../../src/knowledge/chunker";
-import type { Description, ParsedForm } from "../../src/knowledge/types";
+import { TOPIC_AREAS, type Description, type ParsedForm, type PillarKey } from "../../src/knowledge/types";
 
 const form: ParsedForm = {
   pillar: "1",
@@ -78,5 +78,62 @@ describe("buildChunks with the form's own Agreed? wording and a date note", () =
 
   it("keeps the date note in the next-session chunk", () => {
     expect(noted.find((c) => c.kind === "next_session")!.text).toContain("Next session date: 2026-12-02 (monthly call)");
+  });
+});
+
+describe("every pillar's form areas tag their own rows", () => {
+  const noAreas: Description = { ...desc, recommendationAreas: [] };
+  const pillars = Object.keys(TOPIC_AREAS) as PillarKey[];
+
+  it.each(pillars)("pillar %s: each Area row keeps its own label, with no help from the describer", (p) => {
+    const areas = TOPIC_AREAS[p];
+    const chunks = buildChunks(
+      {
+        ...form,
+        pillar: p,
+        recommendations: areas.map((area, i) => ({ area, recommendation: `Row ${i}.`, agreed: "yes" as const })),
+      },
+      noAreas,
+      [],
+    );
+    expect(chunks.filter((c) => c.kind === "recommendation").map((c) => c.tags.topicArea)).toEqual(areas);
+  });
+
+  it("matches a typed '&' to the template's 'and', and leaves Other to the describer", () => {
+    const chunks = buildChunks(
+      {
+        ...form,
+        pillar: "3",
+        recommendations: [
+          { area: "ABM & ABS", recommendation: "Pick 20 accounts.", agreed: "yes" },
+          { area: "Other", recommendation: "Run a webinar.", agreed: "pending" },
+        ],
+      },
+      { ...desc, recommendationAreas: [{ index: 1, topicArea: "Event and community demand" }] },
+      [],
+    );
+    expect(chunks.filter((c) => c.kind === "recommendation").map((c) => c.tags.topicArea)).toEqual([
+      "ABM and ABS",
+      "Event and community demand",
+    ]);
+  });
+
+  it("labels a Review form's rows as findings, tagged with the Base Layer they cover", () => {
+    const chunks = buildChunks(
+      {
+        ...form,
+        pillar: "review",
+        pillarName: "30-Day Commercial Audit",
+        recommendations: [
+          { area: "4. Sales Execution & Enablement", recommendation: "No shared qualification.", agreed: "yes" },
+        ],
+      },
+      noAreas,
+      [],
+    );
+    const rec = chunks.find((c) => c.kind === "recommendation")!;
+    expect(rec.tags.topicArea).toBe("4. Sales Execution & Enablement");
+    expect(rec.text).toContain("Review: 30-Day Commercial Audit");
+    expect(rec.text).toContain("Review finding or recommendation on 4. Sales Execution & Enablement.");
   });
 });

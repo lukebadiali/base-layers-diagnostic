@@ -19,9 +19,10 @@ import type { Describer } from "./describer";
 import type { Embedder } from "./embedder";
 import { FormError } from "./form";
 import { ingestSessionForm, type IngestResult } from "./ingest";
-import { finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
+import { ALL_CLIENTS_ORG, finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
 import { orgCoverage, setOrgKnowledgeStatus, type OrgCoverage } from "./store";
 import type { PillarKey } from "./types";
+import { daysBetween, loadUsageReport, MAX_RANGE_DAYS, type UsageReport } from "./usage";
 
 export interface Caller {
   uid: string;
@@ -163,7 +164,7 @@ const AskInput = z.object({
 });
 
 /** Logged orgId for staff questions across every client. Never a real org id. */
-export const ALL_CLIENTS = "*all-clients*";
+export const ALL_CLIENTS = ALL_CLIENTS_ORG;
 
 export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: unknown): Promise<AskResult> {
   if (!caller?.uid) throw new HttpsError("unauthenticated", "Sign in required");
@@ -308,4 +309,33 @@ export async function handleCoverage(
   requireStaff(caller);
   const input = validateInput(CoverageInput, data ?? {});
   return orgCoverage(deps.db, input.orgId);
+}
+
+// ── Usage report ──────────────────────────────────────────────────────────
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD");
+const UsageInput = z.object({ from: isoDay, to: isoDay });
+
+/**
+ * Usage report over [from, to] (whole days, inclusive, UTC). Staff only: it
+ * shows every client's questions. The page offers the last 30 days by default.
+ */
+export async function handleUsageReport(
+  deps: Pick<HandlerDeps, "db" | "now">,
+  caller: Caller | null,
+  data: unknown,
+): Promise<UsageReport> {
+  requireStaff(caller);
+  const input = validateInput(UsageInput, data ?? {});
+  const valid = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+  if (!valid(input.from) || !valid(input.to)) throw new HttpsError("invalid-argument", "Not a real date");
+  const days = daysBetween(input.from, input.to);
+  if (days < 1) throw new HttpsError("invalid-argument", "The start date must be on or before the end date");
+  if (days > MAX_RANGE_DAYS) throw new HttpsError("invalid-argument", `A report covers at most ${MAX_RANGE_DAYS} days`);
+  return loadUsageReport(deps.db, {
+    from: input.from,
+    to: input.to,
+    clientAccess: await readClientAccess(deps.db),
+    now: deps.now?.() ?? new Date(),
+  });
 }

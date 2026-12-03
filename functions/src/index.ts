@@ -60,5 +60,6 @@ export {
   knowledgeUploads,
   knowledgeSetStatus,
   knowledgeCoverage,
+  knowledgeUsageReport,
   knowledgeOnOrgDelete,
 } from "./knowledge/callables.js";

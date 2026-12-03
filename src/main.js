@@ -2870,6 +2870,8 @@ import {
   // ================================================================
   /** Client Knowledge Agent staff panel (a section of the Admin page), created once (VITE_KNOWLEDGE_ADMIN=1 only). */
   let knowledgePanelPromise = null;
+  /** Agent usage report on the Admin page, created once (VITE_KNOWLEDGE_ADMIN=1 only). */
+  let knowledgeUsagePromise = null;
 
   // Client Knowledge Agent staff panel, shown as a section of the Admin page.
   // Off unless the build sets VITE_KNOWLEDGE_ADMIN=1; the check is inline so
@@ -2907,6 +2909,18 @@ import {
       slot.replaceChildren(panel);
       panel.restoreFocus();
     });
+    // Usage report (requirement 11): created once, so a report on screen
+    // survives the page's unrelated re-renders.
+    frag.appendChild(h("h2", { id: "admin-knowledge-usage" }, "Agent usage report"));
+    const usageSlot = h("div");
+    frag.appendChild(usageSlot);
+    knowledgeUsagePromise ??= Promise.all([
+      import("./views/knowledge-usage.js"),
+      import("./cloud/knowledge.js"),
+    ]).then(([view, cloud]) =>
+      view.createKnowledgeUsageReport({ getReport: cloud.knowledgeUsageReport }),
+    );
+    void knowledgeUsagePromise.then((report) => usageSlot.replaceChildren(report));
     return frag;
   }
 

@@ -12,6 +12,8 @@ import type { PillarKey } from "./types";
 
 export const UPLOADS_COLLECTION = "knowledgeUploads";
 export const QUERIES_COLLECTION = "knowledgeQueries";
+/** Logged orgId for staff questions across every client. Never a real org id. */
+export const ALL_CLIENTS_ORG = "*all-clients*";
 
 export type UploadStatus = "processing" | "succeeded" | "failed";
 

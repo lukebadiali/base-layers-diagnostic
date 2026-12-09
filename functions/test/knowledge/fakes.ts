@@ -9,7 +9,17 @@ import type { Embedder } from "../../src/knowledge/embedder";
 import { EMBEDDING_DIMENSIONS, type Description, type ParsedForm } from "../../src/knowledge/types";
 
 type Data = Record<string, unknown>;
-type Filter = { field: string; value: unknown };
+type Filter = { field: string; op: string; value: unknown };
+
+function matches(v: unknown, f: Filter): boolean {
+  switch (f.op) {
+    case ">=": return String(v) >= String(f.value);
+    case ">": return String(v) > String(f.value);
+    case "<=": return String(v) <= String(f.value);
+    case "<": return String(v) < String(f.value);
+    default: return v === f.value;
+  }
+}
 
 function toArray(v: unknown): number[] {
   if (v && typeof (v as { toArray?: unknown }).toArray === "function") return (v as { toArray(): number[] }).toArray();
@@ -64,7 +74,7 @@ export class FakeFirestore {
 
   query(collection: string, filters: Filter[] = [], order?: { field: string; dir: "asc" | "desc" }, max?: number) {
     const run = () => {
-      let rows = [...this.col(collection).entries()].filter(([, d]) => filters.every((f) => d[f.field] === f.value));
+      let rows = [...this.col(collection).entries()].filter(([, d]) => filters.every((f) => matches(d[f.field], f)));
       if (order) {
         const sign = order.dir === "desc" ? -1 : 1;
         rows = rows.sort(([, a], [, b]) => (String(a[order.field]) < String(b[order.field]) ? -sign : String(a[order.field]) > String(b[order.field]) ? sign : 0));
@@ -74,8 +84,8 @@ export class FakeFirestore {
     };
     return {
       _collection: collection,
-      where: (field: string, _op: string, value: unknown) =>
-        this.query(collection, [...filters, { field, value }], order, max),
+      where: (field: string, op: string, value: unknown) =>
+        this.query(collection, [...filters, { field, op, value }], order, max),
       orderBy: (field: string, dir: "asc" | "desc" = "asc") => this.query(collection, filters, { field, dir }, max),
       limit: (n: number) => this.query(collection, filters, order, n),
       get: async () => {

@@ -4893,3 +4893,55 @@ ul.knowledge-answer-text li + li {
 .knowledge-log-head h3 {
   margin: 0;
 }
+
+/* Client Knowledge Agent usage report (src/views/knowledge-usage.js) */
+.knowledge-usage .usage-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.usage-note {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--amber-bg);
+  color: var(--amber-ink);
+}
+.usage-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.usage-tile {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+.usage-tile-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.usage-tile-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.usage-tile-sub {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.usage-flags {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.usage-flags li + li {
+  margin-top: 6px;
+}
+.usage-table-wrap {
+  overflow-x: auto;
+}

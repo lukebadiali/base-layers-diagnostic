@@ -334,7 +334,7 @@ Snapshots so far are in `~/Desktop/knowledge-deploy-snapshot`, `…-2` and `…-
 
 ### Not built yet
 
-- Weekly usage report email.
+- Weekly usage report **email**. The report itself is built (Admin > "Agent usage report", callable `knowledgeUsageReport`, last 30 days / last calendar month / custom range, CSV download); emailing it on a schedule is not.
 - Admin and client guides.
 - Document types other than the Session Capture Form (review doc, internal delivery framework).
 - Editing titles or tags after upload.

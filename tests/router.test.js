@@ -92,73 +92,53 @@ describe("src/router.js — setRoute + dispatcher shape", () => {
     expect(renderDashboard).toHaveBeenCalled();
   });
 
-  it("renderRoute gates admin route via deps.isClientView", () => {
-    state.route = "admin";
-    const main = document.createElement("main");
+  // Admin is role="admin" only, and the Internal/Client view switch does not
+  // hide it (2026-12: an admin with the switch on Client lost the page).
+  const mkAdminDeps = (/** @type {boolean} */ clientView) => {
     const renderAdmin = vi.fn(() => document.createElement("div"));
     const renderDashboard = vi.fn(() => document.createElement("div"));
-    const deps = {
-      isClientView: () => true, // client view — admin route blocked
-      renderDashboard,
-      renderDiagnosticIndex: vi.fn(),
-      renderPillar: vi.fn(),
-      renderActions: vi.fn(),
-      renderEngagement: vi.fn(),
-      renderReport: vi.fn(),
-      renderDocuments: vi.fn(),
-      renderChat: vi.fn(),
-      renderRoadmap: vi.fn(),
-      renderFunnel: vi.fn(),
+    return {
       renderAdmin,
-    };
-    renderRoute(main, /** @type {*} */ ({ id: "u1" }), /** @type {*} */ ({ id: "o1" }), deps);
-    expect(renderAdmin).not.toHaveBeenCalled();
-    expect(renderDashboard).toHaveBeenCalled();
-  });
-
-  it("renderRoute sends the old knowledge route to Admin for staff and to the dashboard for the client view", () => {
-    const mk = (/** @type {boolean} */ client) => {
-      const renderAdmin = vi.fn(() => document.createElement("div"));
-      const renderDashboard = vi.fn(() => document.createElement("div"));
-      return {
-        renderAdmin,
+      renderDashboard,
+      deps: {
+        isClientView: () => clientView,
         renderDashboard,
-        deps: {
-          isClientView: () => client,
-          renderDashboard,
-          renderDiagnosticIndex: vi.fn(),
-          renderPillar: vi.fn(),
-          renderActions: vi.fn(),
-          renderEngagement: vi.fn(),
-          renderReport: vi.fn(),
-          renderDocuments: vi.fn(),
-          renderChat: vi.fn(),
-          renderRoadmap: vi.fn(),
-          renderFunnel: vi.fn(),
-          renderAdmin,
-        },
-      };
+        renderDiagnosticIndex: vi.fn(),
+        renderPillar: vi.fn(),
+        renderActions: vi.fn(),
+        renderEngagement: vi.fn(),
+        renderReport: vi.fn(),
+        renderDocuments: vi.fn(),
+        renderChat: vi.fn(),
+        renderRoadmap: vi.fn(),
+        renderFunnel: vi.fn(),
+        renderAdmin,
+      },
     };
-    const staff = mk(false);
-    state.route = "knowledge";
-    renderRoute(
-      document.createElement("main"),
-      /** @type {*} */ ({ id: "u1" }),
-      /** @type {*} */ ({ id: "o1" }),
-      staff.deps,
-    );
-    expect(staff.renderAdmin).toHaveBeenCalled();
-    expect(state.route).toBe("admin");
+  };
 
-    const client = mk(true);
-    state.route = "knowledge";
-    renderRoute(
-      document.createElement("main"),
-      /** @type {*} */ ({ id: "u2" }),
-      /** @type {*} */ ({ id: "o1" }),
-      client.deps,
-    );
-    expect(client.renderAdmin).not.toHaveBeenCalled();
-    expect(client.renderDashboard).toHaveBeenCalled();
-  });
+  it.each([
+    ["admin", false, true],
+    ["admin", true, true],
+    ["internal", false, false],
+    ["internal", true, false],
+    ["client", true, false],
+  ])(
+    "renderRoute admin route: role=%s clientView=%s -> renders Admin: %s",
+    (role, clientView, allowed) => {
+      for (const route of ["admin", "knowledge"]) {
+        state.route = route;
+        const m = mkAdminDeps(clientView);
+        renderRoute(
+          document.createElement("main"),
+          /** @type {*} */ ({ id: "u1", role }),
+          /** @type {*} */ ({ id: "o1" }),
+          m.deps,
+        );
+        expect(m.renderAdmin).toHaveBeenCalledTimes(allowed ? 1 : 0);
+        expect(m.renderDashboard).toHaveBeenCalledTimes(allowed ? 0 : 1);
+        expect(state.route).toBe(allowed ? "admin" : "dashboard");
+      }
+    },
+  );
 });

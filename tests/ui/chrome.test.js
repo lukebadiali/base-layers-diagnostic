@@ -412,3 +412,27 @@ describe("renderTopbar() — notification bell (scope item 7, 2026-07)", () => {
     expect(toggled).toBe(1);
   });
 });
+
+describe("renderTopbar() — Admin entry in the user menu", () => {
+  const adminEntry = (/** @type {HTMLElement} */ el) =>
+    Array.from(el.querySelectorAll(".user-menu button")).find(
+      (b) => b.textContent === "Admin · manage people",
+    );
+
+  it.each([
+    ["admin", "internal", true],
+    ["admin", "external", true],
+    ["internal", "internal", false],
+    ["internal", "external", false],
+    ["client", "external", false],
+  ])("role=%s mode=%s -> shows Admin: %s", (role, mode, shown) => {
+    const { renderTopbar } = createChrome(
+      makeDeps({
+        state: { route: "dashboard", mode, userMenuOpen: true, orgId: null },
+        isClientView: () => role === "client" || mode === "external",
+      }),
+    );
+    const el = renderTopbar({ role, name: "L", email: "l@x.com" });
+    expect(Boolean(adminEntry(el))).toBe(shown);
+  });
+});

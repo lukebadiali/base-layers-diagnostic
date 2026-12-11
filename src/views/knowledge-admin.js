@@ -26,7 +26,7 @@ import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
 import { notify as defaultNotify } from "../ui/toast.js";
 import { helpButton } from "./knowledge-help.js";
-import { bulletItems } from "./knowledge-text.js";
+import { bulletItems, sourceLabel } from "./knowledge-text.js";
 import adminGuide from "../../docs/client-knowledge-agent/guides/admin-guide.md?raw";
 import cheatSheet from "../../docs/client-knowledge-agent/guides/uploader-cheat-sheet.md?raw";
 
@@ -182,19 +182,8 @@ export function uploadStates(rows, archived = false) {
 // pull in this staff panel (or the staff guides it bundles).
 export { bulletItems };
 
-/**
- * One "Drew on" source: "Pillar 1 · ICP refresh · 2026-11-11", prefixed with
- * the client's name in the all-clients mode.
- * @param {import("../cloud/knowledge.js").AskSource} s
- * @returns {string}
- */
-export function sourceLabel(s) {
-  return (
-    (s.clientName ? `${s.clientName} · ` : "") +
-    // Documents may have no pillar (live check, 11 Dec 2026: "Pillar null").
-    `${s.pillar ? pillarLabel(s.pillar) : "Document"} · ${s.sessionName || "session"} · ${s.sessionDate}`
-  );
-}
+// sourceLabel moved to knowledge-text.js (shared with the Agent page and widget).
+export { sourceLabel };
 
 /**
  * An agent answer as nodes, for staff: bullets when the answer is all bullets,

@@ -33,3 +33,21 @@ export function knowledgeWidgetVisible({ clientView, staff, adminFlag, clientFla
   if (!clientView) return false;
   return staff ? adminFlag === "1" : clientFlag === "1";
 }
+
+/**
+ * The floating agent widget (src/views/agent-widget.js), on every route but
+ * the Agent tab:
+ * - "staff" for admins, exactly when the Agent tab is visible (agentPageVisible);
+ * - "client" for real clients, only when the build sets VITE_KNOWLEDGE_CLIENT=1
+ *   (the client release). Such a client then gets the widget instead of the
+ *   dashboard "Ask about your sessions" box, never both.
+ * - null otherwise (no widget).
+ * @param {{ user: { role?: string } | null | undefined, adminFlag: unknown, clientFlag: unknown }} input
+ * @returns {"staff" | "client" | null}
+ */
+export function agentWidgetMode({ user, adminFlag, clientFlag }) {
+  if (!user) return null;
+  if (agentPageVisible(user, adminFlag)) return "staff";
+  if (user.role === "client" && clientFlag === "1") return "client";
+  return null;
+}

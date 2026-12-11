@@ -1,0 +1,526 @@
+// tests/views/agent-widget.test.js
+// @ts-check
+// Floating agent widget and the shared chat core: one store shared with the
+// Agent page (threads and asks in flight), launcher/panel behaviour (lazy
+// load, Esc, focus in and back, focus trap, hidden on the Agent route,
+// survives app re-renders), client mode, composer, copy, sources, timestamps.
+import { describe, it, expect, vi } from "vitest";
+import { createAgentChat } from "../../src/views/agent-chat.js";
+import { createAgentStore, ALL, SELF } from "../../src/views/agent-store.js";
+import { createChatCore, clockTime, NOT_ON_YET } from "../../src/views/agent-chat-core.js";
+import { createAgentWidget } from "../../src/views/agent-widget.js";
+import { createWidgetPanel } from "../../src/views/agent-widget-panel.js";
+// Warm the module cache for the panel's lazy imports.
+import "../../src/views/knowledge-admin.js";
+import "../../src/views/knowledge-widget.js";
+
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+/** Lets the panel's (already cached, see below) dynamic imports settle. Timers are fake (tests/setup.js). */
+const settle = async () => {
+  for (let i = 0; i < 5; i++) {
+    await flush();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+};
+const ORGS = [
+  { id: "org-nw", name: "Northwind Analytics" },
+  { id: "org-bf", name: "Bluefin Legal" },
+];
+
+/** @param {string} answer @param {Record<string, any>} [over] */
+const reply = (answer, over = {}) => ({
+  answer,
+  answered: true,
+  hitCount: 4,
+  model: "m",
+  provider: "p",
+  sources: [{ pillar: "1", sessionName: "ICP refresh", sessionDate: "2026-11-11" }],
+  ...over,
+});
+
+/**
+ * @param {HTMLElement} el
+ * @param {string} q
+ */
+async function type(el, q) {
+  const input = /** @type {HTMLTextAreaElement} */ (el.querySelector("textarea"));
+  input.value = q;
+  input.dispatchEvent(new Event("input"));
+  /** @type {HTMLButtonElement} */ (el.querySelector(".agent-ask")).click();
+  await flush();
+}
+
+/**
+ * A widget wired like main.js does, with the real panel module.
+ * @param {Record<string, any>} [over]
+ */
+function mountWidget(over = {}) {
+  const store = over.store ?? createAgentStore();
+  const ask = over.ask ?? vi.fn(async () => reply("- From the widget"));
+  const onOpenFullPage = over.onOpenFullPage ?? vi.fn();
+  const loadPanel = vi.fn((/** @type {*} */ mode, /** @type {*} */ ctx) =>
+    createWidgetPanel({
+      mode,
+      ask,
+      store,
+      onClose: ctx.close,
+      onOpenFullPage,
+      orgs: ctx.state.orgs,
+      activeOrgId: ctx.state.activeOrgId,
+      orgName: ctx.state.orgName,
+      clipboard: over.clipboard ?? null,
+    }),
+  );
+  const w = createAgentWidget({ loadPanel });
+  document.body.appendChild(w);
+  const launcher = /** @type {HTMLButtonElement} */ (w.querySelector(".agent-launcher"));
+  const panel = /** @type {HTMLElement} */ (w.querySelector(".agent-panel"));
+  return { w, store, ask, loadPanel, launcher, panel, onOpenFullPage };
+}
+
+const STAFF = { mode: /** @type {const} */ ("staff"), orgs: ORGS, activeOrgId: "org-nw" };
+
+describe("shared agent store", () => {
+  it("a conversation started in the widget continues on the Agent page, and back", async () => {
+    document.body.replaceChildren();
+    const { w, store, ask, launcher, panel } = mountWidget();
+    w.update(STAFF);
+    launcher.click();
+    await settle();
+    await type(panel, "Asked in the widget");
+    const page = createAgentChat({ orgs: ORGS, activeOrgId: "org-nw", ask, store });
+    document.body.appendChild(page);
+    expect(page.querySelector(".agent-msg-user .agent-msg-text")?.textContent).toBe(
+      "Asked in the widget",
+    );
+    await type(page, "Asked on the page");
+    expect(
+      [...panel.querySelectorAll(".agent-msg-user .agent-msg-text")].map((n) => n.textContent),
+    ).toEqual(["Asked in the widget", "Asked on the page"]);
+    // The page's follow-up carried the widget's turn as history.
+    expect(/** @type {*} */ (ask).mock.calls[1][0].history).toEqual([
+      { question: "Asked in the widget", answer: "- From the widget" },
+    ]);
+  });
+
+  it("an ask in flight shows on both surfaces and lands in its own thread", async () => {
+    document.body.replaceChildren();
+    /** @type {(v: *) => void} */
+    let finish = () => {};
+    const ask = vi.fn(() => new Promise((r) => (finish = r)));
+    const { w, store, launcher, panel } = mountWidget({ ask });
+    w.update(STAFF);
+    launcher.click();
+    await settle();
+    await type(panel, "slow");
+    const page = createAgentChat({ orgs: ORGS, activeOrgId: "org-nw", ask, store });
+    document.body.appendChild(page);
+    expect(page.querySelector(".agent-typing")).toBeTruthy();
+    expect(/** @type {HTMLButtonElement} */ (page.querySelector(".agent-ask")).disabled).toBe(true);
+    const client = /** @type {HTMLSelectElement} */ (page.querySelector("#agent-client"));
+    client.value = "org-bf";
+    client.dispatchEvent(new Event("change"));
+    finish(reply("Late answer"));
+    await flush();
+    expect(page.textContent).not.toContain("Late answer");
+    expect(panel.textContent).toContain("Late answer");
+    expect(store.thread("org-nw").pending).toBe(false);
+  });
+
+  it("clear, format and preferred key are shared; reset forgets everything", async () => {
+    const store = createAgentStore();
+    const ask = vi.fn(async () => reply("A"));
+    const listener = vi.fn();
+    const off = store.subscribe(listener);
+    await store.ask("org-nw", { orgId: "org-nw", question: "q" }, ask);
+    expect(listener).toHaveBeenCalled();
+    store.setFormat("short");
+    expect(store.getFormat()).toBe("short");
+    store.setPreferredKey(ALL);
+    expect(store.takePreferredKey()).toBe(ALL);
+    expect(store.takePreferredKey()).toBeNull();
+    store.clear("org-nw");
+    expect(store.thread("org-nw").turns).toEqual([]);
+    await store.ask("org-nw", { orgId: "org-nw", question: "q" }, ask);
+    store.reset();
+    expect(store.thread("org-nw").turns).toEqual([]);
+    expect(store.getFormat()).toBe("bullets");
+    off();
+  });
+
+  it("records the error code so client mode can say it is not on yet", async () => {
+    const store = createAgentStore();
+    await store.ask(SELF, { question: "q" }, async () => {
+      throw Object.assign(new Error("nope"), { code: "functions/failed-precondition" });
+    });
+    expect(store.thread(SELF).turns[0]).toMatchObject({
+      status: "error",
+      error: "nope",
+      errorCode: "functions/failed-precondition",
+    });
+  });
+});
+
+describe("floating widget", () => {
+  it("starts hidden; shows for a mode; hidden on the Agent route", () => {
+    document.body.replaceChildren();
+    const { w } = mountWidget();
+    expect(w.hidden).toBe(true);
+    w.update(STAFF);
+    expect(w.hidden).toBe(false);
+    w.update({ ...STAFF, hidden: true });
+    expect(w.hidden).toBe(true);
+    w.update({ mode: null });
+    expect(w.hidden).toBe(true);
+  });
+
+  it("launcher: labelled, lazy-loads the chat on first open only", async () => {
+    document.body.replaceChildren();
+    const { w, launcher, panel, loadPanel } = mountWidget();
+    w.update(STAFF);
+    expect(launcher.getAttribute("aria-label")).toBe("Open Base Layers agent");
+    expect(launcher.getAttribute("aria-expanded")).toBe("false");
+    expect(loadPanel).not.toHaveBeenCalled();
+    expect(panel.hidden).toBe(true);
+    launcher.click();
+    await settle();
+    expect(loadPanel).toHaveBeenCalledTimes(1);
+    expect(panel.hidden).toBe(false);
+    expect(panel.getAttribute("role")).toBe("dialog");
+    expect(panel.getAttribute("aria-modal")).toBe("false");
+    expect(panel.getAttribute("aria-label")).toBe("Base Layers agent");
+    expect(launcher.getAttribute("aria-expanded")).toBe("true");
+    // Focus moves into the panel, onto the question box.
+    expect(document.activeElement).toBe(panel.querySelector("textarea"));
+    launcher.click();
+    expect(panel.hidden).toBe(true);
+    launcher.click();
+    await settle();
+    expect(loadPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("Esc closes and returns focus to the launcher; the close button too", async () => {
+    document.body.replaceChildren();
+    const { w, launcher, panel } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    const input = /** @type {HTMLTextAreaElement} */ (panel.querySelector("textarea"));
+    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(w.isOpen()).toBe(false);
+    expect(document.activeElement).toBe(launcher);
+    await w.open();
+    /** @type {HTMLButtonElement} */ (panel.querySelector(".agent-close")).click();
+    expect(panel.hidden).toBe(true);
+    expect(document.activeElement).toBe(launcher);
+  });
+
+  it("traps Tab inside the open panel", async () => {
+    document.body.replaceChildren();
+    const { w, panel } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    const focusables = /** @type {HTMLElement[]} */ ([
+      ...panel.querySelectorAll("button:not([disabled]), select, textarea"),
+    ]).filter((el) => !el.closest("[hidden]"));
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    last.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(first);
+    first.dispatchEvent(
+      new window.KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("survives app re-renders and route changes with its state", async () => {
+    document.body.replaceChildren();
+    const app = document.createElement("div");
+    app.id = "app";
+    document.body.prepend(app);
+    const { w, panel } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    await type(panel, "kept");
+    // main.js render(): #app is rebuilt, the widget (on body) is untouched.
+    app.replaceChildren(document.createElement("main"));
+    w.update({ ...STAFF, hidden: true }); // Agent tab
+    expect(w.hidden).toBe(true);
+    w.update(STAFF); // back to another route
+    expect(w.hidden).toBe(false);
+    expect(w.isOpen()).toBe(true);
+    expect(document.body.contains(w)).toBe(true);
+    expect(panel.querySelector(".agent-msg-user .agent-msg-text")?.textContent).toBe("kept");
+  });
+
+  it("client picker follows the top bar until the user picks another", async () => {
+    document.body.replaceChildren();
+    const { w, panel } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    const client = /** @type {HTMLSelectElement} */ (panel.querySelector("#agentw-client"));
+    expect(client.value).toBe("org-nw");
+    expect(panel.querySelector(".agent-chip")?.textContent).toBe("Northwind Analytics");
+    w.update({ ...STAFF, activeOrgId: "org-bf" });
+    expect(client.value).toBe("org-bf");
+    client.value = "__all__";
+    client.dispatchEvent(new Event("change"));
+    w.update({ ...STAFF, activeOrgId: "org-nw" });
+    expect(client.value).toBe("__all__");
+    // Compact: no pillar filter.
+    expect(panel.querySelector("#agentw-pillar")).toBeNull();
+  });
+
+  it("Open full page hands its thread to the Agent page", async () => {
+    document.body.replaceChildren();
+    const { w, panel, store, ask, onOpenFullPage } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    const client = /** @type {HTMLSelectElement} */ (panel.querySelector("#agentw-client"));
+    client.value = "org-bf";
+    client.dispatchEvent(new Event("change"));
+    /** @type {HTMLButtonElement} */ (panel.querySelector(".agent-open-full")).click();
+    expect(onOpenFullPage).toHaveBeenCalled();
+    const page = createAgentChat({ orgs: ORGS, activeOrgId: "org-nw", ask, store });
+    expect(/** @type {HTMLSelectElement} */ (page.querySelector("#agent-client")).value).toBe(
+      "org-bf",
+    );
+  });
+
+  it("dropping to no mode (sign-out) closes it and forgets the conversations", async () => {
+    document.body.replaceChildren();
+    const { w, panel, store } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    await type(panel, "secret");
+    w.update({ mode: null });
+    expect(w.isOpen()).toBe(false);
+    expect(store.thread("org-nw").turns).toEqual([]);
+    expect(panel.childNodes.length).toBe(0);
+  });
+
+  it("shows a message if the chat fails to load, and can retry", async () => {
+    document.body.replaceChildren();
+    let fail = true;
+    const store = createAgentStore();
+    const loadPanel = vi.fn(async (/** @type {*} */ mode, /** @type {*} */ ctx) => {
+      if (fail) throw new Error("offline");
+      return createWidgetPanel({ mode, ask: vi.fn(), store, onClose: ctx.close });
+    });
+    const w = createAgentWidget({ loadPanel });
+    document.body.appendChild(w);
+    w.update(STAFF);
+    await w.open();
+    expect(w.querySelector(".agent-panel-error")?.textContent).toMatch(/couldn't load/);
+    w.close();
+    fail = false;
+    await w.open();
+    await settle();
+    expect(w.querySelector(".agent-chat")).toBeTruthy();
+  });
+});
+
+describe("widget client mode (client release only)", () => {
+  it("no picker, pillar or sources; asks without orgId", async () => {
+    document.body.replaceChildren();
+    const ask = vi.fn(async () => reply("- Your ICP is cold-chain firms"));
+    const { w, panel } = mountWidget({ ask });
+    w.update({ mode: "client", orgName: "Northwind Analytics" });
+    await w.open();
+    await settle();
+    expect(panel.querySelector("#agentw-client")).toBeNull();
+    expect(panel.querySelector("#agentw-pillar")).toBeNull();
+    expect(panel.querySelector(".agent-open-full")).toBeNull();
+    expect(panel.querySelector(".agent-chip")?.textContent).toBe("Northwind Analytics");
+    expect(panel.querySelector(".agent-empty")?.textContent).toMatch(
+      /delivered to Northwind Analytics/,
+    );
+    await type(panel, "Who is our ICP?");
+    expect(ask).toHaveBeenCalledWith({ question: "Who is our ICP?", format: "bullets" });
+    expect(panel.querySelector(".agent-sources-toggle")).toBeNull();
+    expect(panel.querySelector(".agent-answer li")?.textContent).toBe(
+      "Your ICP is cold-chain firms",
+    );
+  });
+
+  it("says the assistant is not on yet on failed-precondition", async () => {
+    document.body.replaceChildren();
+    const ask = vi.fn(async () => {
+      throw Object.assign(new Error("x"), { code: "functions/failed-precondition" });
+    });
+    const { w, panel } = mountWidget({ ask });
+    w.update({ mode: "client", orgName: "Northwind" });
+    await w.open();
+    await settle();
+    await type(panel, "q");
+    expect(panel.querySelector(".agent-hint")?.textContent).toBe(NOT_ON_YET);
+  });
+
+  it("switching from staff to client mode starts afresh", async () => {
+    document.body.replaceChildren();
+    const { w, panel, loadPanel } = mountWidget();
+    w.update(STAFF);
+    await w.open();
+    await settle();
+    w.update({ mode: "client", orgName: "Northwind" });
+    expect(w.isOpen()).toBe(false);
+    await w.open();
+    await settle();
+    expect(loadPanel).toHaveBeenCalledTimes(2);
+    expect(loadPanel.mock.calls[1][0]).toBe("client");
+    expect(panel.querySelector("#agentw-client")).toBeNull();
+  });
+});
+
+describe("chat core: composer, copy, timestamps", () => {
+  /** @param {Record<string, any>} [over] */
+  function core(over = {}) {
+    const ask = over.ask ?? vi.fn(async () => reply("- One\n- Two"));
+    const el = createChatCore({
+      mode: "staff",
+      store: createAgentStore(),
+      ask,
+      orgs: ORGS,
+      activeOrgId: "org-nw",
+      clipboard: null,
+      ...over,
+    });
+    document.body.replaceChildren(el);
+    const input = /** @type {HTMLTextAreaElement} */ (el.querySelector("textarea"));
+    const send = /** @type {HTMLButtonElement} */ (el.querySelector(".agent-ask"));
+    const counter = /** @type {HTMLElement} */ (el.querySelector(".agent-counter"));
+    return { el, ask, input, send, counter };
+  }
+
+  it("send is disabled when empty or blank, enabled with text", () => {
+    const { input, send } = core();
+    expect(send.disabled).toBe(true);
+    input.value = "   ";
+    input.dispatchEvent(new Event("input"));
+    expect(send.disabled).toBe(true);
+    input.value = "hello";
+    input.dispatchEvent(new Event("input"));
+    expect(send.disabled).toBe(false);
+    expect(send.getAttribute("aria-label")).toBe("Send");
+  });
+
+  it("counter shows only within 50 of the 500 limit", () => {
+    const { input, counter } = core();
+    input.value = "x".repeat(449);
+    input.dispatchEvent(new Event("input"));
+    expect(counter.hidden).toBe(true);
+    input.value = "x".repeat(450);
+    input.dispatchEvent(new Event("input"));
+    expect(counter.hidden).toBe(false);
+    expect(counter.textContent).toBe("50 left");
+    input.value = "x".repeat(495);
+    input.dispatchEvent(new Event("input"));
+    expect(counter.textContent).toBe("5 left");
+    expect(counter.classList.contains("is-low")).toBe(true);
+  });
+
+  it("starts as a one-line box and grows by rows (no inline styles)", () => {
+    const { input } = core();
+    expect(Number(input.rows)).toBe(1);
+    input.value = "a\nb\nc";
+    input.dispatchEvent(new Event("input"));
+    expect(input.getAttribute("style")).toBeNull();
+  });
+
+  it("Shift+Enter keeps typing; Enter sends", async () => {
+    const { input, ask } = core();
+    input.value = "q";
+    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", shiftKey: true }));
+    await flush();
+    expect(ask).not.toHaveBeenCalled();
+    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("copy button writes the answer and says Copied", async () => {
+    {
+      const writeText = vi.fn(async () => {});
+      const { el } = core({ clipboard: { writeText } });
+      await type(el, "q");
+      const copy = /** @type {HTMLButtonElement} */ (el.querySelector(".agent-copy"));
+      expect(copy.getAttribute("aria-label")).toBe("Copy answer");
+      copy.click();
+      await flush();
+      expect(writeText).toHaveBeenCalledWith("- One\n- Two");
+      expect(copy.getAttribute("aria-label")).toBe("Copied");
+      expect(copy.textContent).toBe("Copied");
+      vi.advanceTimersByTime(2100);
+      expect(copy.getAttribute("aria-label")).toBe("Copy answer");
+    }
+  });
+
+  it("copy failure is reported; no clipboard means no copy button", async () => {
+    const writeText = vi.fn(async () => {
+      throw new Error("denied");
+    });
+    const { el } = core({ clipboard: { writeText } });
+    await type(el, "q");
+    const copy = /** @type {HTMLButtonElement} */ (el.querySelector(".agent-copy"));
+    copy.click();
+    await flush();
+    expect(copy.getAttribute("aria-label")).toBe("Couldn't copy");
+    const none = core({ clipboard: null });
+    await type(none.el, "q");
+    expect(none.el.querySelector(".agent-copy")).toBeNull();
+  });
+
+  it("timestamps are HH:MM", async () => {
+    expect(clockTime(new Date(2026, 11, 11, 9, 5).getTime())).toBe("09:05");
+    expect(clockTime(undefined)).toBe("");
+    const { el } = core();
+    await type(el, "q");
+    const times = [...el.querySelectorAll(".agent-time")].map((t) => t.textContent);
+    expect(times).toHaveLength(2);
+    times.forEach((t) => expect(t).toMatch(/^\d\d:\d\d$/));
+  });
+
+  it("starter cards carry an icon and the question; header has mark, title, chip, help", () => {
+    const { el } = core({ helpDocs: [{ title: "Guide", markdown: "# Hi" }], helpLabel: "Help" });
+    const starter = /** @type {HTMLElement} */ (el.querySelector(".agent-starter"));
+    expect(starter.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(el.querySelector(".agent-head .agent-mark")).toBeTruthy();
+    expect(el.querySelector(".agent-title")?.textContent).toBe("Base Layers agent");
+    expect(el.querySelector(".agent-chip")?.textContent).toBe("Northwind Analytics");
+    expect(el.querySelector(".agent-help")?.getAttribute("aria-label")).toBe("Help");
+    expect(el.querySelector(".agent-clear")?.getAttribute("aria-label")).toBe("Clear conversation");
+  });
+
+  it("with no orgs shows a prompt to create one, then recovers", () => {
+    const { el } = core({ orgs: [] });
+    expect(el.textContent).toContain("Create an organisation first.");
+    /** @type {*} */ (el).update({ orgs: ORGS, activeOrgId: "org-nw" });
+    expect(el.querySelector("textarea")).toBeTruthy();
+    expect(el.textContent).not.toContain("Create an organisation first.");
+  });
+
+  it("an unanswered question in All clients mode says so for every client", async () => {
+    const ask = vi.fn(async () => reply("Nothing on that.", { answered: false, sources: [] }));
+    const { el } = core({ ask });
+    const client = /** @type {HTMLSelectElement} */ (el.querySelector("#agent-client"));
+    client.value = "__all__";
+    client.dispatchEvent(new Event("change"));
+    await type(el, "q");
+    expect(el.querySelector(".agent-not-covered")?.textContent).toMatch(/any client's/);
+  });
+});

@@ -3,7 +3,7 @@
 // Floating agent widget and the shared chat core: one store shared with the
 // Agent page (one staff conversation, asks in flight), launcher/panel
 // behaviour (lazy load, Esc, focus in and back, focus trap, hidden on the
-// Agent route, survives app re-renders, animation only while open), client
+// Agent route, survives app re-renders, Layers launcher, no canvas), client
 // mode (no sources, no resolved line), composer, copy, timestamps.
 import { describe, it, expect, vi } from "vitest";
 import { createAgentChat } from "../../src/views/agent-chat.js";
@@ -25,8 +25,8 @@ const settle = async () => {
     await vi.advanceTimersByTimeAsync(0);
   }
 };
-/** No animation frames ever fire in these tests; the loop just counts as running. */
-const NO_FRAMES = { raf: () => 1, cancelRaf: () => {} };
+/** Motion on (as for most people): the rise and lift classes are exercised. */
+const NO_FRAMES = { reducedMotion: false };
 
 /** @param {string} answer @param {Record<string, any>} [over] */
 const reply = (answer, over = {}) =>
@@ -127,9 +127,9 @@ describe("shared agent store", () => {
     expect(/** @type {HTMLButtonElement} */ (page.querySelector(".agent-ask")).disabled).toBe(true);
     finish(reply("Late answer here."));
     await flush();
-    expect(page.querySelector(".agent-w")).toBeNull();
+    expect(page.querySelector(".agent-rise")).toBeNull();
     expect(page.querySelector(".agent-answer")?.textContent).toBe("Late answer here.");
-    expect(panel.querySelector(".agent-w")).toBeTruthy();
+    expect(panel.querySelector(".agent-rise")).toBeTruthy();
     expect(store.thread(STAFF).turns[0].revealed).toBe(true);
     expect(store.thread(STAFF).pending).toBe(false);
   });
@@ -188,14 +188,16 @@ describe("floating widget", () => {
     expect(w.hidden).toBe(true);
   });
 
-  it("launcher: labelled tiny globe, lazy-loads the chat on first open only", async () => {
+  it("launcher: labelled Layers mark, lazy-loads the chat on first open only", async () => {
     document.body.replaceChildren();
     const { w, launcher, panel, loadPanel } = mountWidget();
     w.update(STAFF_STATE);
     expect(launcher.getAttribute("aria-label")).toBe("Open Base Layers agent");
     expect(launcher.getAttribute("aria-expanded")).toBe("false");
-    // The launcher's globe is SVG + CSS: no canvas until the chat loads.
-    expect(launcher.querySelector("svg.agent-launcher-globe")).toBeTruthy();
+    // The launcher's mark is SVG + CSS (it lifts once on hover); no canvas anywhere.
+    const mark = /** @type {SVGElement} */ (launcher.querySelector("svg.agent-launcher-mark"));
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.querySelectorAll("g.agent-layer")).toHaveLength(3);
     expect(w.querySelector("canvas")).toBeNull();
     expect(loadPanel).not.toHaveBeenCalled();
     expect(panel.hidden).toBe(true);
@@ -207,7 +209,10 @@ describe("floating widget", () => {
     expect(panel.getAttribute("aria-modal")).toBe("false");
     expect(panel.getAttribute("aria-label")).toBe("Base Layers agent");
     expect(launcher.getAttribute("aria-expanded")).toBe("true");
-    expect(panel.querySelector("canvas.agent-globe")).toBeTruthy();
+    expect(
+      panel.querySelector(".agent-chat--compact .agent-mark-hero svg.agent-layers"),
+    ).toBeTruthy();
+    expect(panel.querySelector("canvas")).toBeNull();
     // Focus moves into the panel, onto the question box.
     expect(document.activeElement).toBe(panel.querySelector("textarea"));
     launcher.click();
@@ -230,22 +235,23 @@ describe("floating widget", () => {
     );
   });
 
-  it("the globe animates only while the panel is open", async () => {
+  it("the compact chat has the same Layers look and lifts its avatar while searching", async () => {
     document.body.replaceChildren();
-    const { w, panel } = mountWidget();
+    /** @type {(v: *) => void} */
+    let finish = () => {};
+    const ask = vi.fn(() => new Promise((r) => (finish = r)));
+    const { w, panel } = mountWidget({ ask });
     w.update(STAFF_STATE);
     await w.open();
     await settle();
-    const chat = /** @type {*} */ (panel.querySelector(".agent-chat"));
-    expect(chat.isAnimating()).toBe(true);
-    w.close();
-    expect(chat.isAnimating()).toBe(false);
-    await w.open();
-    expect(chat.isAnimating()).toBe(true);
-    w.update({ ...STAFF_STATE, hidden: true }); // on the Agent tab
-    expect(chat.isAnimating()).toBe(false);
-    w.update(STAFF_STATE);
-    expect(chat.isAnimating()).toBe(true);
+    expect(panel.querySelector(".agent-head > .agent-mark svg.agent-layers")).toBeTruthy();
+    await type(panel, "q");
+    expect(panel.querySelector(".agent-avatar.is-thinking")).toBeTruthy();
+    expect(panel.querySelectorAll(".agent-bar.is-moving")).toHaveLength(2);
+    finish(reply("Done."));
+    await flush();
+    expect(panel.querySelector(".agent-avatar.is-thinking")).toBeNull();
+    expect(panel.querySelector(".agent-answer p")?.textContent).toBe("Done.");
   });
 
   it("Esc closes and returns focus to the launcher; the close button too", async () => {
@@ -369,7 +375,7 @@ describe("widget client mode (client release only)", () => {
     await settle();
     expect(panel.querySelector("select")).toBeNull();
     expect(panel.querySelector(".agent-open-full")).toBeNull();
-    expect(panel.querySelector("canvas.agent-globe")).toBeTruthy();
+    expect(panel.querySelector(".agent-mark-hero svg.agent-layers")).toBeTruthy();
     expect(panel.querySelector(".agent-chip")?.textContent).toBe("Northwind Analytics");
     expect(panel.querySelector(".agent-hero-text")?.textContent).toMatch(
       /delivered to Northwind Analytics/,

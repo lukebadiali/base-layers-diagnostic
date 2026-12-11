@@ -9,10 +9,6 @@ const NS = "http://www.w3.org/2000/svg";
 
 /** 24x24 stroke paths (Lucide-style, drawn for this app). */
 const PATHS = {
-  spark: [
-    "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z",
-    "M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
-  ],
   send: ["M12 19V5", "M5 12l7-7 7 7"],
   copy: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   check: ["M5 12.5l4.5 4.5L19 7"],
@@ -59,61 +55,57 @@ export function icon(name, cls = "agent-icon") {
   return svg;
 }
 
-/**
- * The agent mark: a --brand circle with the spark.
- * @param {string} [extra] extra class, e.g. "agent-mark-lg"
- * @returns {HTMLSpanElement}
- */
-export function agentMark(extra = "") {
-  const span = document.createElement("span");
-  span.className = extra ? `agent-mark ${extra}` : "agent-mark";
-  span.setAttribute("aria-hidden", "true");
-  span.appendChild(icon("spark"));
-  return span;
-}
+/** Bottom first, so the top layer is drawn last (on top). */
+const LAYERS = [
+  ["bottom", "M20 36 L36 28 L20 20 L4 28 Z", "#a9cfe2", ""],
+  ["mid", "M20 28 L36 20 L20 12 L4 20 Z", "#579ec0", ".85"],
+  ["top", "M20 20 L36 12 L20 4 L4 12 Z", "#2f4f5e", ""],
+];
 
 /**
- * The launcher's tiny globe: an outline, an equator and two meridians that
- * turn (CSS, still under prefers-reduced-motion), with an --accent spark on
- * an orbit. Pure SVG + classes: no script, no style attributes.
+ * The Base Layers mark: three stacked isometric layers (top --brand-ink,
+ * middle --brand, bottom light tint). Each layer is its own <g> with a class,
+ * so CSS can lift, breathe or recolour it (no script, no style attributes).
+ * The fills are SVG attributes; styles.css may override them (e.g. the
+ * launcher's white-and-tint version). overflow is visible in CSS so a lifted
+ * layer is never clipped.
  * @param {string} [cls]
  * @returns {SVGSVGElement}
  */
-export function launcherGlobe(cls = "agent-icon agent-launcher-globe") {
+export function layersMark(cls = "agent-layers") {
   const svg = /** @type {SVGSVGElement} */ (document.createElementNS(NS, "svg"));
   for (const [k, v] of [
-    ["viewBox", "0 0 24 24"],
-    ["width", "24"],
-    ["height", "24"],
-    ["fill", "none"],
-    ["stroke", "currentColor"],
-    ["stroke-width", "1.6"],
+    ["viewBox", "0 0 40 40"],
+    ["width", "40"],
+    ["height", "40"],
     ["aria-hidden", "true"],
     ["focusable", "false"],
     ["class", cls],
   ]) {
     svg.setAttribute(k, v);
   }
-  /**
-   * @param {string} tag
-   * @param {Record<string, string>} attrs
-   */
-  const add = (tag, attrs) => {
-    const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    svg.appendChild(el);
-    return el;
-  };
-  add("circle", { cx: "12", cy: "12", r: "8.5" });
-  add("path", { d: "M3.5 12h17" });
-  add("ellipse", { class: "agent-lg-meridian", cx: "12", cy: "12", rx: "4", ry: "8.5" });
-  add("ellipse", {
-    class: "agent-lg-meridian agent-lg-meridian-2",
-    cx: "12",
-    cy: "12",
-    rx: "4",
-    ry: "8.5",
-  });
-  add("circle", { class: "agent-lg-spark", cx: "12", cy: "2.2", r: "1.7", stroke: "none" });
+  for (const [name, d, fill, opacity] of LAYERS) {
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", `agent-layer agent-layer-${name}`);
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("fill", fill);
+    if (opacity) p.setAttribute("fill-opacity", opacity);
+    g.appendChild(p);
+    svg.appendChild(g);
+  }
   return svg;
+}
+
+/**
+ * The agent mark: the Layers mark in a span, sized by CSS.
+ * @param {string} [extra] extra class, e.g. "agent-mark-hero"
+ * @returns {HTMLSpanElement}
+ */
+export function agentMark(extra = "") {
+  const span = document.createElement("span");
+  span.className = extra ? `agent-mark ${extra}` : "agent-mark";
+  span.setAttribute("aria-hidden", "true");
+  span.appendChild(layersMark());
+  return span;
 }

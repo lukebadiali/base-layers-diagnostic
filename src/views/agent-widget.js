@@ -13,13 +13,13 @@
 // so it survives every re-render; open/closed state and the thread's scroll
 // position persist across route changes. Hidden on the Agent tab itself.
 //
-// This module is the small part: the launcher (a tiny CSS-animated SVG
-// globe) and the empty panel shell. The chat and its canvas globe
-// (agent-widget-panel.js -> agent-chat-core.js -> agent-globe.js) are loaded
-// through loadPanel() on first open, so none of it is fetched until it is
-// used. The panel's animation runs only while the panel is open and shown.
+// This module is the small part: the launcher (a 56px circle holding a small
+// Layers mark that lifts once on hover, pure CSS) and the empty panel shell.
+// The chat (agent-widget-panel.js -> agent-chat-core.js) is loaded through
+// loadPanel() on first open, so none of it is fetched until it is used. All
+// motion is CSS, so a closed (display: none) panel animates nothing.
 import { h as defaultH } from "../ui/dom.js";
-import { icon, launcherGlobe } from "./agent-icons.js";
+import { icon, layersMark } from "./agent-icons.js";
 
 const FOCUSABLE =
   'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -30,7 +30,6 @@ const FOCUSABLE =
  * @typedef {HTMLElement & {
  *   update: (next: { orgName?: string }) => void,
  *   focusInput: () => void,
- *   setVisible?: (on: boolean) => void,
  *   destroy: () => void,
  * }} WidgetPanel
  * @typedef {(mode: WidgetMode, ctx: { close: () => void, state: WidgetState }) => Promise<WidgetPanel>} LoadPanel
@@ -59,7 +58,7 @@ export function createAgentWidget(deps) {
         "aria-controls": "agent-widget-panel",
       },
       [
-        launcherGlobe("agent-icon agent-launcher-open agent-launcher-globe"),
+        layersMark("agent-icon agent-launcher-open agent-launcher-mark"),
         icon("chevron", "agent-icon agent-launcher-close"),
       ],
     )
@@ -91,7 +90,6 @@ export function createAgentWidget(deps) {
   /** @param {boolean} open */
   function setOpen(open) {
     isOpen = open;
-    core?.setVisible?.(open && shown());
     panel.hidden = !open;
     root.classList.toggle("is-open", open);
     launcher.setAttribute("aria-expanded", String(open));
@@ -132,7 +130,6 @@ export function createAgentWidget(deps) {
         }
         core = c;
         panel.replaceChildren(c);
-        c.setVisible?.(isOpen && shown());
         c.update(state);
       } catch {
         if (panelPromise === p) panelPromise = null;
@@ -195,7 +192,6 @@ export function createAgentWidget(deps) {
     }
     state = { ...next };
     root.hidden = !shown();
-    core?.setVisible?.(isOpen && shown());
     if (core && state.mode) core.update(state);
     if (!wasShown && shown() && isOpen) {
       const t = thread();

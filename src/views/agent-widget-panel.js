@@ -2,7 +2,7 @@
 // @ts-check
 // Client Knowledge Agent: the chat inside the floating widget, loaded on the
 // widget's first open (agent-widget.js loadPanel). The shared chat core in
-// compact mode (smaller globe, same conversation as the Agent tab), with the
+// compact mode (smaller mark, same conversation as the Agent tab), with the
 // widget's own header buttons: "Open full page" (staff: goes to the Agent
 // tab, which shows the same conversation) and Close.
 //
@@ -27,8 +27,6 @@ import { sharedAgentStore } from "./agent-store.js";
  *   store?: AgentStore,
  *   clipboard?: { writeText: (text: string) => Promise<void> } | null,
  *   reducedMotion?: boolean,
- *   raf?: (cb: (t: number) => void) => number,
- *   cancelRaf?: (id: number) => void,
  *   h?: typeof defaultH,
  * }} WidgetPanelDeps
  */
@@ -76,8 +74,6 @@ export async function createWidgetPanel(deps) {
     headerActions: actions,
     clipboard: deps.clipboard,
     reducedMotion: deps.reducedMotion,
-    raf: deps.raf,
-    cancelRaf: deps.cancelRaf,
     h,
   });
   const destroyCore = core.destroy;

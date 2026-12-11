@@ -16,6 +16,7 @@
 // h() and initials() are imported directly (they're pure leaves with no
 // closure-state dependency); only the IIFE-state-dependent symbols flow
 // through deps.
+import { agentPageVisible } from "../auth/knowledge-gate.js";
 import { h } from "./dom.js";
 import { initials } from "./format.js";
 import { pendingButton } from "./pending-button.js";
@@ -98,8 +99,14 @@ export function createChrome(deps) {
       ["roadmap", "Plan"],
       ["funnel", "Funnel"],
     ];
+    // Client Knowledge Agent chat page: admins only (both positions of the
+    // Internal/Client view switch, like Admin), and only when the build sets
+    // VITE_KNOWLEDGE_ADMIN=1. Clients get it later, after approval.
+    if (agentPageVisible(user, import.meta.env.VITE_KNOWLEDGE_ADMIN)) {
+      items.push(["knowledge", "Agent"]);
+    }
     // Admin access moved to the user dropdown ("Admin · manage people"),
-    // which also holds the Client knowledge agent section.
+    // which also holds the agent's uploads, coverage and usage report.
     // The Delivery (engagement) framework now lives at the bottom of the
     // Diagnostic page (renderDiagnosticIndex appends it after the pillar
     // tiles). The /engagement route remains in src/router.js as an alias

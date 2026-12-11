@@ -5,7 +5,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Answerer, AnswerInput } from "../../src/knowledge/answer";
 import { NOTHING_YET } from "../../src/knowledge/ask";
 import {
   callerFromAuth,
@@ -21,29 +20,12 @@ import {
   type HandlerDeps,
 } from "../../src/knowledge/handlers";
 import { QUERIES_COLLECTION, UPLOADS_COLLECTION } from "../../src/knowledge/logs";
-import { FakeFirestore, hashingEmbedder, stubDescriber } from "./fakes";
+import { FakeFirestore, hashingEmbedder, stubAnswerer, stubDescriber } from "./fakes";
 
 const b64 = (n: string) => readFileSync(join(__dirname, "fixtures", n)).toString("base64");
 const admin: Caller = { uid: "u-admin", role: "admin" };
 const internal: Caller = { uid: "u-int", role: "internal" };
 const nwClient: Caller = { uid: "u-nw", role: "client", orgId: "org-nw" };
-
-function stubAnswerer(): Answerer & { seen: AnswerInput[]; fail?: boolean; answered: boolean } {
-  const a = {
-    model: "test-answerer",
-    seen: [] as AnswerInput[],
-    fail: false,
-    answered: true,
-    async answer(input: AnswerInput) {
-      if (a.fail) throw new Error("upstream 503");
-      a.seen.push(input);
-      return a.answered
-        ? { answer: "- grounded answer", answered: true, provider: "test-provider" }
-        : { answer: "That hasn't been covered yet.", answered: false, provider: "test-provider" };
-    },
-  };
-  return a;
-}
 
 let fake: FakeFirestore;
 let answerer: ReturnType<typeof stubAnswerer>;

@@ -203,3 +203,20 @@ describe("listNamedOrgs", () => {
     ]);
   });
 });
+
+describe("labelled org names (live check, 11 Dec 2026)", () => {
+  const orgs = [
+    { id: "o1", name: "DEMO - Ottermead Capital Partners" },
+    { id: "o2", name: "DEMO - Wrenfold Pell Consulting" },
+    { id: "o3", name: "Octopus Consulting" },
+  ];
+  it("ignores a leading DEMO label when matching", () => {
+    expect(orgsNamedIn("Which segments is Ottermead targeting?", orgs).map((o) => o.id)).toEqual(["o1"]);
+    expect(orgsNamedIn("What does Wrenfold Pell charge?", orgs).map((o) => o.id)).toEqual(["o2"]);
+    expect(orgsNamedIn("Compare Ottermead and Wrenfold Pell", orgs).map((o) => o.id)).toEqual(["o1", "o2"]);
+  });
+  it("still matches the full labelled name, and the word demo alone names nobody", () => {
+    expect(orgsNamedIn("DEMO - Ottermead Capital Partners", orgs).map((o) => o.id)).toEqual(["o1"]);
+    expect(orgsNamedIn("show me a demo answer", orgs)).toEqual([]);
+  });
+});

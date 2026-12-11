@@ -124,7 +124,7 @@ export function renderRoute(main, user, org, deps) {
   //   }
 
   // Existing route ladder unchanged from here.
-  const isClient = deps.isClientView(user);
+  const isAdminUser = !!user && user.role === "admin";
   const route = state.route;
   if (route === "dashboard") main.appendChild(deps.renderDashboard(user, org));
   else if (route === "diagnostic") main.appendChild(deps.renderDiagnosticIndex(user, org));
@@ -144,8 +144,9 @@ export function renderRoute(main, user, org, deps) {
   else if (route === "chat") main.appendChild(deps.renderChat(user, org));
   else if (route === "roadmap") main.appendChild(deps.renderRoadmap(user, org));
   else if (route === "funnel") main.appendChild(deps.renderFunnel(user, org));
-  else if (route === "admin" && !isClient) main.appendChild(deps.renderAdmin(user));
-  else if (route === "knowledge" && !isClient) {
+  // Admin is role="admin" only, whatever the Internal/Client view switch says.
+  else if (route === "admin" && isAdminUser) main.appendChild(deps.renderAdmin(user));
+  else if (route === "knowledge" && isAdminUser) {
     // The knowledge agent page is now a section of Admin; send old links there.
     state.route = "admin";
     main.appendChild(deps.renderAdmin(user));

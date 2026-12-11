@@ -62,7 +62,6 @@ export function createChrome(deps) {
     jset,
     K,
     render,
-    isClientView,
     signOut,
     exportData,
     importData,
@@ -427,7 +426,9 @@ export function createChrome(deps) {
         ),
       );
       menu.appendChild(h("div", { class: "divider" }));
-      if (!isClient && !isClientView(user)) {
+      // Admin is for role="admin" only, and stays in the menu in Client view:
+      // the Internal/Client switch previews content, it should not hide Admin.
+      if (user.role === "admin") {
         menu.appendChild(
           h(
             "button",

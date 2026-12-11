@@ -73,7 +73,7 @@ Select **Restore knowledge** to switch it back on. Every record returns to how i
 
 ## Internal workspace
 
-"BeDeveloped (internal)" is a workspace for our own delivery material, such as frameworks and playbooks. Choose it in the Client list like any client.
+"BeDeveloped (internal)" is a workspace for our own delivery material, such as frameworks and playbooks. To upload to it, choose it in the Client list like any client. To ask it, say "internal", "our playbook", "our delivery framework" or "our process" in your question.
 
 - Only staff can upload to it or ask it.
 - Clients can never see it.
@@ -81,10 +81,16 @@ Select **Restore knowledge** to switch it back on. Every record returns to how i
 
 ## The Agent tab
 
-- Choose a client, the internal workspace, or "All clients".
-- Choose a pillar to narrow the question, if you want.
-- Choose **Bullets** for a list of points or **Short** for a brief paragraph.
-- You see which sessions each answer drew on. Clients will not.
+There is nothing to choose. Type your question in plain words and the agent works out which client you mean.
+
+- **One client:** name it. For example, "What did Octopus agree on their ideal customer?"
+- **Several clients:** name them. For example, "Compare Fosway and Inspiros on pricing."
+- **All clients:** name none. For example, "Which clients still have decisions pending?"
+- **Follow-ups** stay on the same client. "And who owns that?" carries on from the last answer.
+- A line above each answer says what the agent looked at, such as "Looked at: Octopus Consulting", "Compared: Fosway, Inspiros", "Across all clients" or "BeDeveloped internal". If it looked at the wrong client, ask again and name the client in full.
+- Answers are short: a direct answer first, then a few points if they help. To narrow a question, say the pillar or session in it.
+- You see which sessions each answer drew on, under **Sources**. Clients will not.
+- Select **New conversation** to start again. The floating agent button on other pages opens the same conversation.
 
 ## Usage report
 

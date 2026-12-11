@@ -5,6 +5,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import type { AnswerFormat, Answerer, Turn } from "./answer";
 import type { Embedder } from "./embedder";
+import type { OrgEntry, ResolvedMode } from "./resolve";
 import { MAX_SUPERSEDED_HITS, rerankByKeywords, searchKnowledge, type SearchHit } from "./retrieve";
 import { liveKnowledge, orgsWithKnowledge } from "./store";
 import { INTERNAL_ORG_ID, type PillarKey } from "./types";
@@ -20,6 +21,7 @@ export interface AskInput {
   clientName: string;
   question: string;
   pillar?: PillarKey;
+  /** Accepted and ignored: one answer style since 11 Dec 2026. */
   format?: AnswerFormat;
   /** Staff only: return which sessions the answer drew on. Clients do not get sources (27 Oct call). */
   includeSources?: boolean;
@@ -44,6 +46,12 @@ export interface AskSource {
   sessionDate: string;
 }
 
+/** Which orgs a staff answer looked at (conversational contract). */
+export interface ResolvedScope {
+  mode: ResolvedMode;
+  orgs: OrgEntry[];
+}
+
 export interface AskResult {
   answer: string;
   /** False when nothing was retrieved, or the model found the excerpts did not answer the question. */
@@ -57,6 +65,8 @@ export interface AskResult {
    * its own. For the question log only: handlers.ts removes it from the reply.
    */
   standaloneQuestion?: string;
+  /** Staff replies only (handlers.ts): which orgs were looked at. */
+  resolved?: ResolvedScope;
 }
 
 /**
@@ -134,7 +144,6 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     clientName: input.clientName,
     hits,
     coveredPillars: covered,
-    format: input.format ?? "bullets",
     ...(internal ? { scope: "internal" as const } : {}),
     ...(history.length ? { history } : {}),
   });
@@ -175,13 +184,20 @@ export const CROSS_CLIENT_LIMIT = 16;
 
 export interface AskAllInput {
   question: string;
+  /** Accepted and ignored: one answer style since 11 Dec 2026. */
   format?: AnswerFormat;
   history?: Turn[];
+  /**
+   * Restrict the question to exactly these orgs (staff naming several clients,
+   * resolve.ts). Omitted = every client with live knowledge. The internal
+   * workspace is dropped either way.
+   */
+  orgIds?: string[];
 }
 
 /**
  * BeDeveloped staff only (the handler checks the role): one question across
- * every client with live knowledge. Each client is searched on its own, with
+ * every client with live knowledge, or only the orgs in input.orgIds. Each client is searched on its own, with
  * the same orgId filter and fail-closed check as a single-client question, and
  * every hit is labelled with that client's name from the orgs collection. The
  * model never decides which client material belongs to.
@@ -190,13 +206,16 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
   const question = input.question.trim();
   if (!question) throw new Error("question is required");
   // orgsWithKnowledge never returns the internal workspace; filtered again here.
-  const orgIds = (await orgsWithKnowledge(deps.db)).filter((o) => o !== INTERNAL_ORG_ID);
+  const wanted = input.orgIds ? new Set(input.orgIds) : null;
+  const orgIds = (await orgsWithKnowledge(deps.db)).filter(
+    (o) => o !== INTERNAL_ORG_ID && (!wanted || wanted.has(o)),
+  );
   if (!orgIds.length) return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
   const history = input.history ?? [];
   const query = await standaloneQuestion(deps.answerer, {
     question,
     history,
-    clientName: "all clients",
+    clientName: wanted ? "the clients named" : "all clients",
     scope: "all",
   });
   const rewritten = query !== question ? { standaloneQuestion: query } : {};
@@ -223,10 +242,9 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
 
   const { answer, answered, provider } = await deps.answerer.answer({
     question,
-    clientName: "all clients",
+    clientName: wanted ? "the clients named" : "all clients",
     hits,
     coveredPillars: [],
-    format: input.format ?? "bullets",
     scope: "all",
     ...(history.length ? { history } : {}),
   });

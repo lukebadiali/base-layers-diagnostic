@@ -35,3 +35,58 @@ export function sourceLabel(s) {
     `${p ? (p === "review" ? "Review" : `Pillar ${p}`) : "Document"} · ${s.sessionName || "session"} · ${s.sessionDate}`
   );
 }
+
+/**
+ * @typedef {{ kind: "p", text: string } | { kind: "ul", items: string[] }} AnswerBlock
+ */
+
+/**
+ * An answer as blocks for the conversational agent: the lead sentence(s) as
+ * paragraphs and any "- " lines as one bullet list, in the order they come
+ * (the server writes a lead answer plus at most four short bullets).
+ * @param {string} answer
+ * @returns {AnswerBlock[]}
+ */
+export function answerBlocks(answer) {
+  /** @type {AnswerBlock[]} */
+  const out = [];
+  for (const raw of String(answer ?? "").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const bullet = /^[-•*]\s+/.test(line);
+    const last = out[out.length - 1];
+    if (bullet) {
+      const item = line.replace(/^[-•*]\s+/, "");
+      if (last && last.kind === "ul") last.items.push(item);
+      else out.push({ kind: "ul", items: [item] });
+    } else {
+      out.push({ kind: "p", text: line });
+    }
+  }
+  return out;
+}
+
+/**
+ * The quiet line above a staff answer saying what the agent looked at
+ * (server `resolved`). Display only. Empty when there is nothing to say.
+ * @param {import("../cloud/knowledge.js").AskResolved | undefined} resolved
+ * @returns {string}
+ */
+export function resolvedLabel(resolved) {
+  if (!resolved || typeof resolved !== "object") return "";
+  const names = (Array.isArray(resolved.orgs) ? resolved.orgs : [])
+    .map((o) => (o && typeof o.name === "string" ? o.name : ""))
+    .filter(Boolean);
+  switch (resolved.mode) {
+    case "client":
+      return names.length ? `Looked at: ${names.join(", ")}` : "";
+    case "clients":
+      return names.length ? `Compared: ${names.join(", ")}` : "";
+    case "all":
+      return "Across all clients";
+    case "internal":
+      return "BeDeveloped internal";
+    default:
+      return "";
+  }
+}

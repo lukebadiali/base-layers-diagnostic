@@ -3,62 +3,59 @@
 // Client Knowledge Agent: the chat component shared by the Agent page
 // (agent-chat.js, full size) and the floating widget (agent-widget-panel.js,
 // compact). Conversations live in a shared store (agent-store.js), so both
-// surfaces show the same threads and an ask in flight lands in its own thread
+// surfaces show the same conversation and an ask in flight lands in it
 // wherever it was asked from.
 //
-// Two modes:
-// - "staff": client picker (real orgs, the internal workspace, All clients),
-//   pillar filter (full page, single client only), answer sources.
-// - "client": no picker, no pillar, no sources; asks without orgId (the
-//   server takes the org from the login) and shows NOT_ON_YET when client
-//   access is not switched on. Not shown to anyone until VITE_KNOWLEDGE_CLIENT=1.
+// Conversational (docs/client-knowledge-agent/CONVERSATIONAL-CONTRACT.md): no
+// client picker, pillar filter or answer format switch. You just ask.
+// - "staff": one conversation. Each ask sends { question, history,
+//   scope: "auto", contextOrgIds }; the server works out which client(s) the
+//   question is about and says so in `resolved`, shown as a quiet line above
+//   the answer ("Looked at: ..."). Sources stay collapsed under each answer.
+// - "client": asks { question, history } (the server takes the org from the
+//   login); no sources and no resolved line; NOT_ON_YET when client access is
+//   not switched on. Not shown to anyone until VITE_KNOWLEDGE_CLIENT=1.
+//
+// Look and motion (after Hugh's AIBA reference, in BeDeveloped colours): a
+// hero with a dot-matrix globe and example prompts; asking flies the globe
+// into a dock beside the pending answer, where it searches; the answer then
+// writes itself in word by word with a blinking cursor and its chips pop in;
+// New conversation sends the globe back to the hero. Under
+// prefers-reduced-motion the globe is still, nothing flies and the answer
+// appears at once. Screen readers hear each answer once, in full, from a
+// separate live region (never word by word).
 //
 // Imports nothing staff-only (no knowledge-admin.js and no staff guides): the
-// callers pass help docs and the internal workspace in, so a client chunk
-// carries none of it. Answers are always rendered as text, never HTML.
+// callers pass help docs in, so a client chunk carries none of it. Answers
+// are always rendered as text, never HTML. No inline style attributes (CSP
+// style-src 'self'): motion is CSS classes, canvas drawing and the Web
+// Animations API.
 import { h as defaultH } from "../ui/dom.js";
 import { helpButton } from "./knowledge-help.js";
-import { bulletItems, sourceLabel } from "./knowledge-text.js";
+import { answerBlocks, resolvedLabel, sourceLabel } from "./knowledge-text.js";
 import { agentMark, icon } from "./agent-icons.js";
-import { ALL, MAX_QUESTION, SELF } from "./agent-store.js";
+import { MAX_QUESTION, SELF, STAFF } from "./agent-store.js";
+import { createGlobeAnimator } from "./agent-globe.js";
 
-const ALL_OPTION = "__all__";
 const COUNTER_FROM = 50;
 const MAX_ROWS = 6;
+/** Word reveal: this many words per tick, a tick every REVEAL_MS. */
+const REVEAL_WORDS = 2;
+const REVEAL_MS = 34;
 export const NOT_ON_YET = "The knowledge assistant isn't switched on for your account yet.";
 
+/** Example prompts: natural questions, no pickers needed. */
+export const STARTERS_STAFF = [
+  "What did Octopus agree on their ideal customer?",
+  "Which clients still have decisions pending?",
+  "Compare Fosway and Inspiros on pricing",
+  "What does our delivery framework say about discovery?",
+];
 export const STARTERS_CLIENT = [
   "What action points did we agree?",
   "What is still waiting on a decision?",
-  "Summarise where we are on each pillar",
   "Who did we agree is our ideal customer?",
-];
-export const STARTERS_ALL = [
-  "Which clients have pending decisions?",
-  "What action points are open across clients?",
-  "Summarise where each client is on the pillars",
-  "Which clients have agreed their ideal customer?",
-];
-export const STARTERS_INTERNAL = [
-  "What does our delivery framework say about discovery?",
-  "Summarise our playbook for a first pillar session",
-  "What guidance do we have on pricing conversations?",
-];
-/** @type {import("./agent-icons.js").IconName[]} */
-const STARTER_ICONS = ["list", "clock", "layers", "target"];
-/** @type {import("./agent-icons.js").IconName[]} */
-const INTERNAL_ICONS = ["book", "layers", "target"];
-
-/** @type {Array<["bullets" | "short", string]>} */
-export const FORMAT_OPTIONS = [
-  ["bullets", "Bullets"],
-  ["short", "Short"],
-];
-
-const PILLAR_OPTIONS = [
-  ["", "All pillars"],
-  ...Array.from({ length: 10 }, (_, i) => [String(i + 1), `Pillar ${i + 1}`]),
-  ["review", "Review"],
+  "Where are we on each pillar?",
 ];
 
 /**
@@ -66,32 +63,29 @@ const PILLAR_OPTIONS = [
  * @typedef {import("./agent-store.js").AgentStore} AgentStore
  * @typedef {import("./agent-store.js").AgentAskInput} AgentAskInput
  * @typedef {import("./agent-store.js").Turn} Turn
- * @typedef {{ id: string, name: string }} OrgOption
- * @typedef {{ orgs?: OrgOption[], activeOrgId?: string | null, orgName?: string }} CoreUpdate
+ * @typedef {{ orgName?: string, [k: string]: unknown }} CoreUpdate
  * @typedef {{
  *   mode: "staff" | "client",
  *   compact?: boolean,
  *   store: AgentStore,
  *   ask: (input: AgentAskInput) => Promise<AskResult>,
  *   idPrefix?: string,
- *   orgs?: OrgOption[],
- *   activeOrgId?: string | null,
  *   orgName?: string,
- *   internalOrg?: OrgOption,
  *   helpDocs?: import("./knowledge-help.js").HelpDoc[],
  *   helpLabel?: string,
  *   headerActions?: HTMLElement[],
- *   followPreferred?: boolean,
- *   stickyPick?: boolean,
  *   clipboard?: { writeText: (text: string) => Promise<void> } | null,
- *   now?: () => Date,
+ *   reducedMotion?: boolean,
+ *   raf?: (cb: (t: number) => void) => number,
+ *   cancelRaf?: (id: number) => void,
  *   h?: typeof defaultH,
  * }} ChatCoreOptions
  * @typedef {HTMLElement & {
  *   update: (next: CoreUpdate) => void,
  *   restoreFocus: () => void,
  *   focusInput: () => void,
- *   currentKey: () => string,
+ *   setVisible: (on: boolean) => void,
+ *   isAnimating: () => boolean,
  *   destroy: () => void,
  * }} ChatCore
  */
@@ -108,11 +102,11 @@ export function clockTime(ms) {
 }
 
 /** @returns {boolean} */
-function reducedMotion() {
+export function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    !!window.matchMedia("(prefers-reduced-motion: reduce)")?.matches
   );
 }
 
@@ -125,8 +119,9 @@ export function createChatCore(opts) {
   const staff = opts.mode === "staff";
   const compact = !!opts.compact;
   const store = opts.store;
+  const key = staff ? STAFF : SELF;
   const id = opts.idPrefix ?? "agent";
-  const internalId = opts.internalOrg?.id ?? "";
+  const reduced = () => opts.reducedMotion ?? prefersReducedMotion();
   const clipboard =
     opts.clipboard !== undefined
       ? opts.clipboard
@@ -142,15 +137,23 @@ export function createChatCore(opts) {
     })
   );
 
+  // ---------- Canvases: backdrop and the globe that travels ----------
+  const sky = /** @type {HTMLCanvasElement} */ (
+    h("canvas", { class: "agent-sky", "aria-hidden": "true" })
+  );
+  const globe = /** @type {HTMLCanvasElement} */ (
+    h("canvas", { class: "agent-globe", "aria-hidden": "true" })
+  );
+
   // ---------- Header ----------
   const chip = h("span", { class: "agent-chip" });
   const clearBtn = /** @type {HTMLButtonElement} */ (
     h("button", { class: "agent-clear agent-tool", type: "button" }, [
       icon("clear"),
-      h("span", {}, "Clear"),
+      h("span", {}, "New conversation"),
     ])
   );
-  clearBtn.setAttribute("aria-label", "Clear conversation");
+  clearBtn.setAttribute("aria-label", "New conversation");
   const help = opts.helpDocs?.length
     ? helpButton({ label: opts.helpLabel ?? "Help", docs: opts.helpDocs, h })
     : null;
@@ -167,52 +170,36 @@ export function createChatCore(opts) {
     h("div", { class: "agent-head-actions" }, [help, clearBtn, ...(opts.headerActions ?? [])]),
   ]);
 
-  // ---------- Controls ----------
-  /**
-   * @param {string} forId
-   * @param {string} text
-   * @param {HTMLElement} control
-   * @param {string} [cls]
-   */
-  const field = (forId, text, control, cls = "") =>
-    h("div", { class: `agent-field ${cls}`.trim() }, [
-      h("label", { class: "agent-label", for: forId }, text),
-      control,
-    ]);
-
-  const clientSelect = /** @type {HTMLSelectElement} */ (
-    h("select", { id: `${id}-client`, class: "agent-select" })
-  );
-  const pillarSelect = /** @type {HTMLSelectElement} */ (
+  // ---------- Hero ----------
+  const home = h("div", { class: "agent-globe-home" }, [globe]);
+  const heroText = h("p", { class: "agent-hero-text" });
+  const hero = h("div", { class: "agent-hero" }, [
+    home,
+    h("p", { class: "agent-hero-title" }, "How can I help?"),
+    heroText,
     h(
-      "select",
-      { id: `${id}-pillar`, class: "agent-select" },
-      PILLAR_OPTIONS.map(([v, label]) => h("option", { value: v }, label)),
-    )
-  );
-  // Answer format (requirement 8): Bullets (default) or Short, shared by every thread.
-  const formatSelect = /** @type {HTMLSelectElement} */ (
-    h(
-      "select",
-      { id: `${id}-format`, class: "agent-select" },
-      FORMAT_OPTIONS.map(([v, label]) => h("option", { value: v }, label)),
-    )
-  );
-  formatSelect.value = store.getFormat();
-  const pillarField = field(`${id}-pillar`, "Pillar", pillarSelect, "agent-pillar-field");
-  const showPillar = staff && !compact;
-  const controls = h("div", { class: "agent-controls" }, [
-    staff ? field(`${id}-client`, "Client", clientSelect, "agent-client-field") : null,
-    showPillar ? pillarField : null,
-    field(`${id}-format`, "Answer format", formatSelect, "agent-format-field"),
+      "div",
+      { class: "agent-starters", role: "group", "aria-label": "Example questions" },
+      (staff ? STARTERS_STAFF : STARTERS_CLIENT).map((q) =>
+        h("button", { class: "agent-starter", type: "button", onclick: () => void send(q) }, q),
+      ),
+    ),
   ]);
 
   // ---------- Thread ----------
+  // A log, but not live: words arrive one by one, so the answer is announced
+  // once, whole, through `announcer` instead.
   const threadBox = h("div", {
     class: "agent-thread",
     role: "log",
-    "aria-live": "polite",
+    "aria-live": "off",
     "aria-label": "Conversation",
+  });
+  const announcer = h("div", {
+    class: "agent-sr agent-announcer",
+    role: "status",
+    "aria-live": "polite",
+    "aria-atomic": "true",
   });
 
   // ---------- Composer ----------
@@ -225,6 +212,9 @@ export function createChatCore(opts) {
       maxlength: String(MAX_QUESTION),
     })
   );
+  input.placeholder = staff
+    ? "Ask about any client, or across clients…"
+    : "Ask about your sessions…";
   const counter = h("span", { class: "agent-counter", "aria-live": "polite" });
   counter.hidden = true;
   const askBtn = /** @type {HTMLButtonElement} */ (
@@ -237,34 +227,34 @@ export function createChatCore(opts) {
         "p",
         { class: "agent-footnote" },
         staff
-          ? "Answers come only from uploaded Session Capture Forms and documents. You see which sessions each answer drew on; clients will not."
+          ? "Name a client in plain words, or ask across clients. Answers come only from uploaded Session Capture Forms and documents. You see the sources; clients will not."
           : "Answers come only from the sessions BeDeveloped has delivered.",
       );
 
-  const body = h("div", { class: "agent-body" }, [controls, threadBox, composer, footnote]);
-  const noOrgs = h("p", { class: "agent-no-orgs" }, "Create an organisation first.");
-  root.append(head, body);
+  const body = h("div", { class: "agent-body" }, [threadBox, composer, footnote]);
+  root.append(sky, head, body, announcer);
+
+  const anim = createGlobeAnimator({
+    root,
+    globe,
+    sky,
+    reduced: reduced(),
+    raf: opts.raf,
+    cancelRaf: opts.cancelRaf,
+  });
 
   // ---------- State ----------
-  /** @type {string | null | undefined} */
-  let lastActive;
-  let userPicked = false;
-  /** Signature of what was last drawn, to decide when to scroll to the latest. */
-  let drawn = "";
-  /** @type {WeakMap<Turn, { status: string, el: HTMLElement }>} */
+  /** @type {Turn[] | null} */
+  let drawnTurns = null;
+  let drawnLen = -1;
+  let drawnStatus = "";
+  /** @type {WeakMap<Turn, { status: string, el: HTMLElement, dock: HTMLElement, msg: HTMLElement }>} */
   const turnCache = new WeakMap();
   /** @type {WeakSet<Turn>} */
   const sourcesOpen = new WeakSet();
-
-  /** The selected thread's key: an org id, ALL, or SELF in client mode. */
-  const currentKey = () =>
-    !staff ? SELF : clientSelect.value === ALL_OPTION ? ALL : clientSelect.value;
-
-  function chipText() {
-    if (!staff) return orgName;
-    const opt = clientSelect.selectedOptions?.[0];
-    return opt ? opt.textContent || "" : "";
-  }
+  /** Word reveals in progress, cancelled on New conversation / destroy. */
+  /** @type {Set<{ cancel: () => void }>} */
+  const reveals = new Set();
 
   // ---------- Rendering ----------
   /**
@@ -322,11 +312,7 @@ export function createChatCore(opts) {
     const toggle = /** @type {HTMLButtonElement} */ (
       h(
         "button",
-        {
-          class: "agent-sources-toggle",
-          type: "button",
-          "aria-expanded": String(open),
-        },
+        { class: "agent-sources-toggle", type: "button", "aria-expanded": String(open) },
         [h("span", {}, `Sources (${sources.length})`), icon("chevron", "agent-icon agent-chevron")],
       )
     );
@@ -341,50 +327,47 @@ export function createChatCore(opts) {
   }
 
   /** @param {Turn} turn */
-  function agentBody(turn) {
-    if (turn.status === "pending") {
-      return [
-        h("div", { class: "agent-typing", role: "status" }, [
-          h("span", { class: "agent-dot" }),
-          h("span", { class: "agent-dot" }),
-          h("span", { class: "agent-dot" }),
-          h("span", { class: "agent-sr" }, "Thinking…"),
-        ]),
-      ];
-    }
-    if (turn.status === "error") {
-      const notOn =
-        !staff &&
-        (turn.errorCode === "functions/failed-precondition" ||
-          turn.errorCode === "failed-precondition");
-      return [
-        h(
-          "div",
-          { class: notOn ? "agent-hint knowledge-hint" : "agent-error auth-error" },
-          notOn ? NOT_ON_YET : turn.error || "The agent couldn't answer.",
-        ),
-      ];
-    }
+  function errorNode(turn) {
+    const notOn =
+      !staff &&
+      (turn.errorCode === "functions/failed-precondition" ||
+        turn.errorCode === "failed-precondition");
+    return h(
+      "div",
+      { class: notOn ? "agent-hint knowledge-hint" : "agent-error auth-error" },
+      notOn ? NOT_ON_YET : turn.error || "The agent couldn't answer.",
+    );
+  }
+
+  /**
+   * The answer's text blocks: lead sentence(s) and up to a few bullets. An
+   * unanswered reply is shown exactly as sent.
+   * @param {AskResult} r
+   * @returns {import("./knowledge-text.js").AnswerBlock[]}
+   */
+  function blocksFor(r) {
+    if (!r.answered) return [{ kind: "p", text: r.answer }];
+    const b = answerBlocks(r.answer);
+    return b.length ? b : [{ kind: "p", text: r.answer }];
+  }
+
+  /**
+   * Everything after the text: Not covered, sources, time, copy.
+   * @param {Turn} turn
+   * @returns {HTMLElement[]}
+   */
+  function afterText(turn) {
     const r = /** @type {AskResult} */ (turn.result);
-    const items = r.answered ? bulletItems(r.answer) : null;
-    /** @type {Array<HTMLElement | null>} */
-    const out = [
-      items
-        ? h(
-            "ul",
-            { class: "agent-answer agent-bullets knowledge-answer-text" },
-            items.map((t) => h("li", {}, t)),
-          )
-        : h("div", { class: "agent-answer knowledge-answer-text" }, r.answer),
-    ];
+    /** @type {HTMLElement[]} */
+    const out = [];
     if (!r.answered && staff) {
       out.push(
         h(
           "div",
           { class: "agent-not-covered" },
-          turn.scope === "all"
+          r.resolved?.mode === "all"
             ? "Not covered by any client's delivered material. Logged as unanswered."
-            : "Not covered by this client's delivered material. Logged as unanswered.",
+            : "Not covered by the delivered material. Logged as unanswered.",
         ),
       );
     }
@@ -399,10 +382,154 @@ export function createChatCore(opts) {
     return out;
   }
 
+  /**
+   * Fill an agent message with a finished answer, at once or word by word.
+   * @param {Turn} turn
+   * @param {HTMLElement} msg
+   * @param {boolean} animate
+   */
+  function fillAnswer(turn, msg, animate) {
+    const r = /** @type {AskResult} */ (turn.result);
+    const label = staff ? resolvedLabel(r.resolved) : "";
+    const resolvedEl = label
+      ? h("p", { class: `agent-resolved${animate ? " agent-pop" : ""}` }, label)
+      : null;
+    const answer = h("div", { class: "agent-answer knowledge-answer-text" });
+    const blocks = blocksFor(r);
+    msg.replaceChildren(h("span", { class: "agent-sr" }, "Agent: "), resolvedEl ?? "", answer);
+    if (!animate) {
+      for (const b of blocks) {
+        answer.append(
+          b.kind === "p"
+            ? h("p", {}, b.text)
+            : h(
+                "ul",
+                { class: "agent-bullets" },
+                b.items.map((t) => h("li", {}, t)),
+              ),
+        );
+      }
+      msg.append(...afterText(turn));
+      return;
+    }
+    // Word by word. Each block is built in order; the cursor blinks at the
+    // end of the one being written. The full text was already announced.
+    /** @type {Array<{ el: HTMLElement, words: string[] }>} */
+    const queue = [];
+    for (const b of blocks) {
+      if (b.kind === "p") {
+        const p = h("p", {});
+        queue.push({ el: p, words: b.text.split(/\s+/).filter(Boolean) });
+        answer.append(p);
+      } else {
+        const ul = h("ul", { class: "agent-bullets" });
+        answer.append(ul);
+        for (const t of b.items) {
+          const li = h("li", { class: "agent-pop-item" });
+          queue.push({ el: li, words: t.split(/\s+/).filter(Boolean) });
+          ul.append(li);
+        }
+      }
+    }
+    // Lines not yet reached stay out of view (and out of the reading order).
+    queue.forEach((q, i) => {
+      if (i > 0) q.el.hidden = true;
+    });
+    let qi = 0;
+    let wi = 0;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const job = {
+      cancel() {
+        clearTimeout(timer);
+        reveals.delete(job);
+      },
+    };
+    reveals.add(job);
+    const finish = () => {
+      job.cancel();
+      queue.forEach((q) => q.el.classList.remove("agent-cursor"));
+      const rest = afterText(turn);
+      rest.forEach((el) => el.classList.add("agent-rise"));
+      msg.append(...rest);
+      stickToEnd();
+    };
+    const tick = () => {
+      for (let n = 0; n < REVEAL_WORDS && qi < queue.length; n++) {
+        const q = queue[qi];
+        if (wi === 0) {
+          q.el.hidden = false;
+          q.el.classList.add("agent-cursor");
+        }
+        if (wi < q.words.length) {
+          q.el.append(h("span", { class: "agent-w" }, (wi ? " " : "") + q.words[wi]));
+          wi += 1;
+        }
+        if (wi >= q.words.length) {
+          q.el.classList.remove("agent-cursor");
+          qi += 1;
+          wi = 0;
+        }
+      }
+      stickToEnd();
+      if (qi >= queue.length) finish();
+      else timer = setTimeout(tick, REVEAL_MS);
+    };
+    tick();
+  }
+
+  /**
+   * Draw (or redraw) a turn's agent message for its current status.
+   * @param {Turn} turn
+   * @param {HTMLElement} msg
+   */
+  function fillMessage(turn, msg) {
+    if (turn.status === "pending") {
+      msg.replaceChildren(
+        h("span", { class: "agent-sr" }, "Agent: "),
+        h(
+          "p",
+          { class: "agent-stage" },
+          staff ? "Searching the delivered material…" : "Searching your sessions…",
+        ),
+      );
+      return;
+    }
+    if (turn.status === "error") {
+      msg.replaceChildren(h("span", { class: "agent-sr" }, "Agent: "), errorNode(turn));
+      if (root.isConnected) say(errorNode(turn).textContent || "");
+      return;
+    }
+    // Done. Only a chat on screen plays the reveal (and only once per turn,
+    // whichever surface shows it first); a chat off screen draws it whole.
+    const live = root.isConnected;
+    const animate = live && !turn.revealed && !reduced();
+    if (live && !turn.revealed) {
+      const r = /** @type {AskResult} */ (turn.result);
+      const label = staff ? resolvedLabel(r.resolved) : "";
+      say(`${label ? `${label}. ` : ""}${r.answer}`);
+    }
+    if (live) turn.revealed = true;
+    fillAnswer(turn, msg, animate);
+  }
+
+  /** @param {string} text */
+  function say(text) {
+    announcer.textContent = text;
+  }
+
   /** @param {Turn} turn */
   function turnNode(turn) {
     const cached = turnCache.get(turn);
-    if (cached && cached.status === turn.status) return cached.el;
+    if (cached) {
+      if (cached.status !== turn.status) {
+        cached.status = turn.status;
+        fillMessage(turn, cached.msg);
+      }
+      return cached;
+    }
+    const dock = h("div", { class: "agent-dock", "aria-hidden": "true" });
+    const msg = h("div", { class: "agent-msg agent-msg-agent" });
     const el = h("div", { class: "agent-turn" }, [
       h("div", { class: "agent-row agent-row-user" }, [
         h("div", { class: "agent-msg agent-msg-user" }, [
@@ -411,65 +538,62 @@ export function createChatCore(opts) {
           h("div", { class: "agent-time" }, clockTime(turn.askedAt)),
         ]),
       ]),
-      h("div", { class: "agent-row agent-row-agent" }, [
-        agentMark("agent-avatar"),
-        h("div", { class: "agent-msg agent-msg-agent" }, [
-          h("span", { class: "agent-sr" }, "Agent: "),
-          ...agentBody(turn),
-        ]),
-      ]),
+      h("div", { class: "agent-row agent-row-agent" }, [dock, msg]),
     ]);
-    if (cached) cached.el.replaceWith(el);
-    turnCache.set(turn, { status: turn.status, el });
-    return el;
+    const entry = { status: turn.status, el, dock, msg };
+    turnCache.set(turn, entry);
+    fillMessage(turn, msg);
+    return entry;
   }
 
-  /** @param {string} key */
-  function emptyState(key) {
-    const all = key === ALL;
-    const internal = !!internalId && key === internalId;
-    const text = !staff
-      ? `Ask about the sessions BeDeveloped has delivered to ${orgName || "you"}. Answers come only from that material.`
-      : all
-        ? "Ask a question across every client with live knowledge. Each point names its client. The internal workspace is not included."
-        : internal
-          ? "Ask about BeDeveloped's own delivery material. Staff only; clients never see this workspace."
-          : "Ask a question about this client's delivered sessions. Answers come only from uploaded Session Capture Forms and documents.";
-    const starters = all ? STARTERS_ALL : internal ? STARTERS_INTERNAL : STARTERS_CLIENT;
-    const icons = internal ? INTERNAL_ICONS : STARTER_ICONS;
-    return h("div", { class: "agent-empty" }, [
-      agentMark("agent-mark-lg"),
-      h("p", { class: "agent-empty-title" }, "How can I help?"),
-      h("p", { class: "agent-empty-text" }, text),
-      h(
-        "div",
-        { class: "agent-starters" },
-        starters.map((q, i) =>
-          h("button", { class: "agent-starter", type: "button", onclick: () => void send(q) }, [
-            icon(icons[i % icons.length], "agent-icon agent-starter-icon"),
-            h("span", {}, q),
-          ]),
-        ),
-      ),
-    ]);
+  /**
+   * Move the globe into `target`; fly it there from where it was (FLIP, Web
+   * Animations API: no style attributes) unless motion is reduced.
+   * @param {HTMLElement} target
+   * @param {DOMRect | null} from
+   * @param {boolean} fly
+   */
+  function placeGlobe(target, from, fly) {
+    if (globe.parentNode !== target) target.appendChild(globe);
+    anim.resize();
+    if (!fly || reduced() || !from || from.width < 2 || typeof globe.animate !== "function") return;
+    const to = globe.getBoundingClientRect();
+    if (to.width < 2) return;
+    const s = from.width / to.width;
+    globe.animate(
+      [
+        {
+          transformOrigin: "0 0",
+          transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${s})`,
+        },
+        { transformOrigin: "0 0", transform: "none" },
+      ],
+      { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
   }
 
   /** @param {boolean} smooth */
   function scrollToEnd(smooth) {
     const top = threadBox.scrollHeight;
-    if (smooth && !reducedMotion() && typeof threadBox.scrollTo === "function") {
+    if (smooth && !reduced() && typeof threadBox.scrollTo === "function") {
       threadBox.scrollTo({ top, behavior: "smooth" });
     } else {
       threadBox.scrollTop = top;
     }
   }
 
+  /** Keep the newest words in view while they arrive, unless the reader scrolled up. */
+  function stickToEnd() {
+    const gap = threadBox.scrollHeight - threadBox.scrollTop - threadBox.clientHeight;
+    if (gap < 120) threadBox.scrollTop = threadBox.scrollHeight;
+  }
+
   function syncComposer() {
-    const thread = store.thread(currentKey());
+    const thread = store.thread(key);
     const len = input.value.length;
     askBtn.disabled = thread.pending || !input.value.trim();
     askBtn.classList.toggle("is-loading", thread.pending);
-    askBtn.setAttribute("aria-label", thread.pending ? "Thinking…" : "Send");
+    askBtn.setAttribute("aria-label", thread.pending ? "Searching…" : "Send");
     const left = MAX_QUESTION - len;
     counter.hidden = left > COUNTER_FROM;
     counter.textContent = counter.hidden ? "" : `${left} left`;
@@ -486,55 +610,51 @@ export function createChatCore(opts) {
     }
   }
 
-  function render() {
-    if (!body.isConnected && !root.contains(body)) return;
-    const key = currentKey();
-    const thread = store.thread(key);
-    const all = key === ALL;
-    const internal = !!internalId && key === internalId;
-    pillarField.hidden = all;
-    clearBtn.disabled = thread.pending || !thread.turns.length;
-    chip.textContent = chipText();
+  function renderHeroText() {
+    heroText.textContent = staff
+      ? "Ask about any client in plain words, compare a few, or ask across all of them."
+      : `Ask about the sessions BeDeveloped has delivered to ${orgName || "you"}.`;
+    chip.textContent = staff ? "" : orgName;
     chip.hidden = !chip.textContent;
-    input.placeholder = !staff
-      ? "Ask about your sessions…"
-      : all
-        ? "Ask across all clients…"
-        : internal
-          ? "Ask about BeDeveloped's internal material…"
-          : "Ask about this client…";
-    if (formatSelect.value !== store.getFormat()) formatSelect.value = store.getFormat();
-    syncComposer();
+  }
 
-    const last = thread.turns[thread.turns.length - 1];
-    const sig = `${key}|${thread.turns.length}|${last ? last.status : ""}`;
-    if (sig === drawn) return;
-    const sameKey = drawn.split("|")[0] === key;
-    drawn = sig;
-    if (!thread.turns.length) threadBox.replaceChildren(emptyState(key));
-    else threadBox.replaceChildren(...thread.turns.map(turnNode));
-    scrollToEnd(sameKey);
+  function render() {
+    const thread = store.thread(key);
+    const turns = thread.turns;
+    clearBtn.disabled = thread.pending || !turns.length;
+    syncComposer();
+    anim.setThinking(thread.pending);
+    root.classList.toggle("is-reading", turns.length > 0);
+
+    const last = turns[turns.length - 1];
+    const status = last ? last.status : "";
+    if (turns === drawnTurns && turns.length === drawnLen && status === drawnStatus) return;
+    const added = turns === drawnTurns && turns.length > drawnLen;
+    const from = globe.isConnected ? globe.getBoundingClientRect() : null;
+    drawnTurns = turns;
+    drawnLen = turns.length;
+    drawnStatus = status;
+
+    if (!turns.length) {
+      reveals.forEach((r) => r.cancel());
+      threadBox.replaceChildren(hero);
+      placeGlobe(home, null, false);
+      threadBox.scrollTop = 0;
+      return;
+    }
+    const entries = turns.map(turnNode);
+    threadBox.replaceChildren(...entries.map((e) => e.el));
+    placeGlobe(entries[entries.length - 1].dock, from, added && status === "pending");
+    scrollToEnd(added);
   }
 
   /** @param {string} raw */
   async function send(raw) {
     const question = raw.trim().slice(0, MAX_QUESTION);
-    const key = currentKey();
-    if (!question || !key) return;
-    const thread = store.thread(key);
-    if (thread.pending) return;
-    store.setFormat(formatSelect.value === "short" ? "short" : "bullets");
-    const all = key === ALL;
+    if (!question) return;
+    if (store.thread(key).pending) return;
     /** @type {AgentAskInput} */
-    let req;
-    if (!staff) req = { question };
-    else if (all) req = { scope: "all", question };
-    else {
-      req = { orgId: key, question };
-      const pillar = showPillar ? pillarSelect.value : "";
-      if (pillar) req.pillar = pillar;
-    }
-    req.format = store.getFormat();
+    const req = staff ? { question, scope: "auto" } : { question };
     if (raw === input.value) {
       input.value = "";
       grow();
@@ -556,79 +676,34 @@ export function createChatCore(opts) {
     }
   });
   clearBtn.addEventListener("click", () => {
-    store.clear(currentKey());
+    store.clear(key);
+    say("");
     input.focus({ preventScroll: true });
   });
-  clientSelect.addEventListener("change", () => {
-    userPicked = true;
-    render();
-  });
-  formatSelect.addEventListener("change", () =>
-    store.setFormat(formatSelect.value === "short" ? "short" : "bullets"),
-  );
   const unsubscribe = store.subscribe(render);
 
   /**
-   * Refresh the client list and follow the org open in the top bar without
-   * rebuilding: conversations and asks in flight are kept.
+   * Called on every app render. Client mode follows the org name; both modes
+   * re-check whether the globe should be moving (the page may just have been
+   * put back on screen).
    * @param {CoreUpdate} next
    */
   root.update = (next) => {
-    if (!staff) {
-      if (next.orgName !== undefined && next.orgName !== orgName) {
-        orgName = next.orgName;
-        drawn = "";
-      }
-      render();
-      return;
+    if (!staff && typeof next?.orgName === "string" && next.orgName !== orgName) {
+      orgName = next.orgName;
+      renderHeroText();
     }
-    const orgs = next.orgs ?? [];
-    if (!orgs.length) {
-      if (root.contains(body)) body.replaceWith(noOrgs);
-      return;
-    }
-    if (!root.contains(body)) noOrgs.replaceWith(body);
-
-    const prev = clientSelect.value;
-    const options = opts.internalOrg
-      ? [...orgs.filter((o) => o.id !== internalId), opts.internalOrg]
-      : orgs;
-    const wanted = [...options.map((o) => o.id), ALL_OPTION];
-    if (wanted.join("|") !== [...clientSelect.options].map((o) => o.value).join("|")) {
-      clientSelect.replaceChildren(
-        ...options.map((o) => h("option", { value: o.id }, o.name)),
-        h("option", { value: ALL_OPTION }, "All clients"),
-      );
-    } else {
-      options.forEach((o, i) => {
-        if (clientSelect.options[i].textContent !== o.name)
-          clientSelect.options[i].textContent = o.name;
-      });
-    }
-
-    const activeChanged = next.activeOrgId !== lastActive;
-    lastActive = next.activeOrgId;
-    let want = prev;
-    const preferred = opts.followPreferred ? store.takePreferredKey() : null;
-    if (preferred) {
-      want = preferred === ALL ? ALL_OPTION : preferred;
-    } else if (
-      activeChanged &&
-      !(opts.stickyPick && userPicked) &&
-      next.activeOrgId &&
-      orgs.some((o) => o.id === next.activeOrgId)
-    ) {
-      want = next.activeOrgId;
-    }
-    if (want !== ALL_OPTION && !options.some((o) => o.id === want)) want = orgs[0].id;
-    clientSelect.value = want;
     render();
+    anim.refresh();
   };
 
-  root.currentKey = currentKey;
   root.focusInput = () => input.focus({ preventScroll: true });
+  root.setVisible = (on) => anim.setShown(on);
+  root.isAnimating = () => anim.isRunning();
   root.destroy = () => {
     unsubscribe();
+    reveals.forEach((r) => r.cancel());
+    anim.destroy();
   };
 
   // Focus survives a re-render (re-attaching drops focus to <body>): remember
@@ -649,6 +724,7 @@ export function createChatCore(opts) {
     }
   };
 
-  root.update({ orgs: opts.orgs ?? [], activeOrgId: opts.activeOrgId, orgName });
+  renderHeroText();
+  render();
   return root;
 }

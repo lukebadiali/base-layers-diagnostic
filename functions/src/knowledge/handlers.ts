@@ -5,8 +5,9 @@
 // Access model (Drive "Baselayers Agent" + 27 Oct call):
 //   - Upload, upload log and archive: BeDeveloped staff (admin / internal);
 //     archive and restore are admin only.
-//   - Ask: staff for any client; a client only for their own org, and only
-//     once clientAccess is switched on. It is off until the agent is ready.
+//   - Ask: staff for any client (named in the question and resolved in code,
+//     resolve.ts, or picked); a client only for their own org, and only once
+//     clientAccess is switched on. It is off until the agent is ready.
 //   - Caller identity and org come from the verified ID token, never the payload.
 
 import { HttpsError } from "firebase-functions/v2/https";
@@ -15,14 +16,22 @@ import { z } from "zod";
 import { validateInput } from "../util/zod-helpers.js";
 import { CONFIG_COLLECTION, readClientAccess } from "./config";
 import type { Answerer, Turn } from "./answer";
-import { askAcrossClients, askKnowledge, type AskResult } from "./ask";
+import { askAcrossClients, askKnowledge, type AskResult, type ResolvedScope } from "./ask";
 import type { Describer } from "./describer";
 import { cleanTitle, EditError, listVersions, updateDocument, type RecordView } from "./edit";
 import type { Embedder } from "./embedder";
 import { extensionOf } from "./extract";
 import { FormError } from "./form";
 import { ingestDocument, ingestSessionForm, type IngestResult } from "./ingest";
-import { ALL_CLIENTS_ORG, finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
+import {
+  ALL_CLIENTS_ORG,
+  finishUpload,
+  listUploads,
+  logQuery,
+  startUpload,
+  type QueryLogEntry,
+  type UploadRow,
+} from "./logs";
 import {
   getWeeklyReport,
   listWeeklyReports,
@@ -32,6 +41,7 @@ import {
   type ReportSettings,
   type WeeklyReportRow,
 } from "./reports";
+import { listNamedOrgs, MAX_CONTEXT_ORGS, resolveScope } from "./resolve";
 import { orgCoverage, setOrgKnowledgeStatus, type OrgCoverage } from "./store";
 import { activeCustomTags, listTags, setTagStatus, TagError, upsertTag, type Tag } from "./tags";
 import { INTERNAL_ORG_ID, INTERNAL_ORG_NAME, type KnowledgeVersion, type PillarKey } from "./types";
@@ -211,16 +221,26 @@ const AskInput = z.object({
   question: z.string().trim().min(1).max(500),
   /**
    * Earlier turns of this conversation, oldest first. User-supplied text: it
-   * only helps resolve what a follow-up means (rewrite + prompt context). It
-   * never selects an org, never adds material and bypasses none of the checks
-   * below: a client's orgId still comes from the token, retrieval is still
-   * filtered by orgId, and clients still get no sources.
+   * only helps resolve what a follow-up means (rewrite + prompt context, and
+   * for staff in "auto" scope, which client the latest earlier question
+   * named). It never selects an org for a client, never adds material and
+   * bypasses none of the checks below: a client's orgId still comes from the
+   * token, retrieval is still filtered by orgId, and clients still get no
+   * sources.
    */
   history: z.array(HistoryTurn).max(MAX_HISTORY_TURNS).optional(),
   pillar: z.enum(PILLARS).optional(),
+  /** Accepted and ignored: one answer style since 11 Dec 2026 (answer.ts STYLE_RULE). */
   format: z.enum(["bullets", "short"]).optional(),
-  /** "all": BeDeveloped staff only, one question across every client. */
-  scope: z.enum(["client", "all"]).optional(),
+  /**
+   * Staff only; a client's scope is ignored (their own org, from the token).
+   * "client": the orgId given. "all": every client. "auto" (the default for
+   * staff who send no orgId): the server works out the client(s) from the
+   * question (resolve.ts).
+   */
+  scope: z.enum(["client", "all", "auto"]).optional(),
+  /** Staff "auto" only: the orgs the conversation was last about, sent back by the page. Validated in resolve.ts. */
+  contextOrgIds: z.array(z.string().min(1).max(128)).max(MAX_CONTEXT_ORGS).optional(),
 });
 
 /** Logged orgId for staff questions across every client. Never a real org id. */
@@ -230,44 +250,126 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
   if (!caller?.uid) throw new HttpsError("unauthenticated", "Sign in required");
   const input = validateInput(AskInput, data ?? {});
   const staff = STAFF.has(caller.role);
+  const history = input.history ?? [];
 
-  if (input.scope === "all") {
-    if (!staff) throw new HttpsError("permission-denied", "Only BeDeveloped staff can ask across all clients");
-    if (input.orgId || input.pillar) {
-      throw new HttpsError("invalid-argument", "An all-clients question takes no orgId or pillar");
+  if (!staff) {
+    // Clients: scope "auto"/"client" and contextOrgIds are ignored; the org is
+    // the token's. Asking for another org or for every client is refused, as
+    // before.
+    if (caller.role !== "client") throw new HttpsError("permission-denied", "Not permitted");
+    if (input.scope === "all") {
+      throw new HttpsError("permission-denied", "Only BeDeveloped staff can ask across all clients");
     }
-    return askAll(deps, caller, input.question, input.format, input.history ?? []);
-  }
-
-  let orgId: string;
-  if (staff) {
-    if (!input.orgId) throw new HttpsError("invalid-argument", "orgId is required");
-    orgId = input.orgId;
-  } else if (caller.role === "client") {
     if (!deps.clientAccess) throw new HttpsError("failed-precondition", "The knowledge agent is not available yet");
     if (!caller.orgId) throw new HttpsError("permission-denied", "No organisation on this account");
     if (input.orgId && input.orgId !== caller.orgId) throw new HttpsError("permission-denied", "Not your organisation");
-    orgId = caller.orgId;
-  } else {
-    throw new HttpsError("permission-denied", "Not permitted");
+    // The internal BeDeveloped workspace is staff only, whatever a token says.
+    if (caller.orgId === INTERNAL_ORG_ID) throw new HttpsError("permission-denied", "Not your organisation");
+    const clientName = await clientNameFor(deps.db, caller.orgId);
+    return askOne(deps, caller, { orgId: caller.orgId, clientName, question: input.question, pillar: input.pillar, history });
   }
-  // The internal BeDeveloped workspace is staff only, whatever a token says.
-  if (orgId === INTERNAL_ORG_ID && !staff) throw new HttpsError("permission-denied", "Not your organisation");
 
-  const clientName = await clientNameFor(deps.db, orgId);
+  if (input.scope === "all") {
+    if (input.orgId || input.pillar) {
+      throw new HttpsError("invalid-argument", "An all-clients question takes no orgId or pillar");
+    }
+    return withResolved(await askMany(deps, caller, input.question, history), { mode: "all", orgs: [] });
+  }
+
+  if (input.scope === "auto" || (input.scope === undefined && !input.orgId)) {
+    return askAuto(deps, caller, input.question, history, input.contextOrgIds, input.pillar);
+  }
+
+  if (!input.orgId) throw new HttpsError("invalid-argument", "orgId is required");
+  const clientName = await clientNameFor(deps.db, input.orgId);
+  const result = await askOne(deps, caller, {
+    orgId: input.orgId,
+    clientName,
+    question: input.question,
+    pillar: input.pillar,
+    history,
+  });
+  return withResolved(result, {
+    mode: input.orgId === INTERNAL_ORG_ID ? "internal" : "client",
+    orgs: [{ id: input.orgId, name: clientName }],
+  });
+}
+
+/**
+ * Staff, scope "auto": resolve the client(s) in code (resolve.ts), then ask
+ * one client, the named clients only, the internal workspace, or every client.
+ */
+async function askAuto(
+  deps: HandlerDeps,
+  caller: Caller,
+  question: string,
+  history: Turn[],
+  contextOrgIds: string[] | undefined,
+  pillar: (typeof PILLARS)[number] | undefined,
+): Promise<AskResult> {
+  const orgs = await listNamedOrgs(deps.db);
+  const resolution = resolveScope({
+    question,
+    historyQuestions: history.map((t) => t.question),
+    contextOrgIds,
+    orgs,
+  });
+  const resolved: ResolvedScope = { mode: resolution.mode, orgs: resolution.orgs };
+  const logExtra = { resolvedMode: resolution.mode, resolvedFrom: resolution.from };
+
+  if (resolution.mode === "all") {
+    return withResolved(await askMany(deps, caller, question, history, undefined, logExtra), resolved);
+  }
+  if (resolution.mode === "clients") {
+    const ids = resolution.orgs.map((o) => o.id);
+    return withResolved(await askMany(deps, caller, question, history, ids, logExtra), resolved);
+  }
+  const [org] = resolution.orgs;
+  const result = await askOne(
+    deps,
+    caller,
+    { orgId: org.id, clientName: org.name, question, pillar, history },
+    logExtra,
+  );
+  return withResolved(result, resolved);
+}
+
+/** Which orgs an answer looked at; staff replies only (the page shows "Looked at: ..."). */
+function withResolved(result: AskResult, resolved: ResolvedScope): AskResult {
+  return { ...result, resolved };
+}
+
+type LogExtra = Pick<QueryLogEntry, "resolvedMode" | "resolvedFrom">;
+
+/** One org: a client's own, or the one staff named or picked. Logged under that orgId. */
+async function askOne(
+  deps: HandlerDeps,
+  caller: Caller,
+  q: { orgId: string; clientName: string; question: string; pillar?: PillarKey; history: Turn[] },
+  logExtra: LogExtra = {},
+): Promise<AskResult> {
+  const staff = STAFF.has(caller.role);
+  // Second line behind the checks above: the internal workspace is staff only.
+  if (q.orgId === INTERNAL_ORG_ID && !staff) throw new HttpsError("permission-denied", "Not your organisation");
   const started = Date.now();
-  const pillar = (input.pillar ?? null) as PillarKey | null;
-  const history = input.history ?? [];
-  const base = { orgId, uid: caller.uid, role: caller.role, question: input.question, pillar, turns: history.length };
+  const pillar = q.pillar ?? null;
+  const base = {
+    orgId: q.orgId,
+    uid: caller.uid,
+    role: caller.role,
+    question: q.question,
+    pillar,
+    turns: q.history.length,
+    ...logExtra,
+  };
   try {
     const result = await askKnowledge(deps, {
-      orgId,
-      clientName,
-      question: input.question,
+      orgId: q.orgId,
+      clientName: q.clientName,
+      question: q.question,
       pillar: pillar ?? undefined,
-      format: input.format,
       includeSources: staff,
-      history,
+      history: q.history,
       staff,
     });
     await logQuery(deps.db, {
@@ -306,17 +408,31 @@ function reply(result: AskResult): AskResult {
   return rest;
 }
 
-async function askAll(
+/**
+ * Staff only: every client (orgIds omitted) or exactly the named ones. Logged
+ * under the ALL_CLIENTS marker, with the orgIds list when restricted.
+ */
+async function askMany(
   deps: HandlerDeps,
   caller: Caller,
   question: string,
-  format: "bullets" | "short" | undefined,
   history: Turn[],
+  orgIds?: string[],
+  logExtra: LogExtra = {},
 ): Promise<AskResult> {
   const started = Date.now();
-  const base = { orgId: ALL_CLIENTS, uid: caller.uid, role: caller.role, question, pillar: null, turns: history.length };
+  const base = {
+    orgId: ALL_CLIENTS,
+    uid: caller.uid,
+    role: caller.role,
+    question,
+    pillar: null,
+    turns: history.length,
+    ...(orgIds ? { orgIds } : {}),
+    ...logExtra,
+  };
   try {
-    const result = await askAcrossClients(deps, { question, format, history });
+    const result = await askAcrossClients(deps, { question, history, ...(orgIds ? { orgIds } : {}) });
     await logQuery(deps.db, {
       ...base,
       ...rewriteLog(result),

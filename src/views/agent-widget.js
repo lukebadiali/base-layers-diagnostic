@@ -5,7 +5,7 @@
 // ADMINS ONLY for now: main.js mounts it only when
 // src/auth/knowledge-gate.js agentWidgetMode() says so (role "admin" in a
 // VITE_KNOWLEDGE_ADMIN=1 build, as the Agent tab). The same widget has a
-// "client" mode for the client release (no picker, pillar or sources; asks
+// "client" mode for the client release (no sources or resolved line; asks
 // without orgId), shown to real clients only when the build sets
 // VITE_KNOWLEDGE_CLIENT=1. The server decides what anyone may ask.
 //
@@ -13,23 +13,24 @@
 // so it survives every re-render; open/closed state and the thread's scroll
 // position persist across route changes. Hidden on the Agent tab itself.
 //
-// This module is the small part: the launcher and the empty panel shell. The
-// chat (agent-widget-panel.js -> agent-chat-core.js) is loaded through
-// loadPanel() on first open, so none of it is fetched until it is used.
+// This module is the small part: the launcher (a tiny CSS-animated SVG
+// globe) and the empty panel shell. The chat and its canvas globe
+// (agent-widget-panel.js -> agent-chat-core.js -> agent-globe.js) are loaded
+// through loadPanel() on first open, so none of it is fetched until it is
+// used. The panel's animation runs only while the panel is open and shown.
 import { h as defaultH } from "../ui/dom.js";
-import { icon } from "./agent-icons.js";
+import { icon, launcherGlobe } from "./agent-icons.js";
 
 const FOCUSABLE =
   'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
  * @typedef {"staff" | "client"} WidgetMode
- * @typedef {{ id: string, name: string }} OrgOption
- * @typedef {{ mode: WidgetMode | null, hidden?: boolean, orgs?: OrgOption[],
- *   activeOrgId?: string | null, orgName?: string }} WidgetState
+ * @typedef {{ mode: WidgetMode | null, hidden?: boolean, orgName?: string }} WidgetState
  * @typedef {HTMLElement & {
- *   update: (next: { orgs?: OrgOption[], activeOrgId?: string | null, orgName?: string }) => void,
+ *   update: (next: { orgName?: string }) => void,
  *   focusInput: () => void,
+ *   setVisible?: (on: boolean) => void,
  *   destroy: () => void,
  * }} WidgetPanel
  * @typedef {(mode: WidgetMode, ctx: { close: () => void, state: WidgetState }) => Promise<WidgetPanel>} LoadPanel
@@ -58,7 +59,7 @@ export function createAgentWidget(deps) {
         "aria-controls": "agent-widget-panel",
       },
       [
-        icon("spark", "agent-icon agent-launcher-open"),
+        launcherGlobe("agent-icon agent-launcher-open agent-launcher-globe"),
         icon("chevron", "agent-icon agent-launcher-close"),
       ],
     )
@@ -90,6 +91,7 @@ export function createAgentWidget(deps) {
   /** @param {boolean} open */
   function setOpen(open) {
     isOpen = open;
+    core?.setVisible?.(open && shown());
     panel.hidden = !open;
     root.classList.toggle("is-open", open);
     launcher.setAttribute("aria-expanded", String(open));
@@ -130,6 +132,7 @@ export function createAgentWidget(deps) {
         }
         core = c;
         panel.replaceChildren(c);
+        c.setVisible?.(isOpen && shown());
         c.update(state);
       } catch {
         if (panelPromise === p) panelPromise = null;
@@ -192,6 +195,7 @@ export function createAgentWidget(deps) {
     }
     state = { ...next };
     root.hidden = !shown();
+    core?.setVisible?.(isOpen && shown());
     if (core && state.mode) core.update(state);
     if (!wasShown && shown() && isOpen) {
       const t = thread();

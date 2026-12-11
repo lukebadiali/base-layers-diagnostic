@@ -4987,9 +4987,14 @@ ul.knowledge-answer-text li + li {
 }
 
 /* Client Knowledge Agent chat (src/views/agent-chat-core.js): the Agent page
-   (full size) and the floating widget (.agent-chat--compact). Admins only,
-   VITE_KNOWLEDGE_ADMIN=1. No inline styles anywhere (CSP style-src 'self'). */
+   (full size) and the floating widget (.agent-chat--compact). Conversational:
+   no pickers; a dot-matrix globe (src/views/agent-globe.js, canvas) sits in
+   the hero, flies into the newest answer's dock while searching, and the
+   answer writes itself in. Look and motion after the AIBA reference, in
+   BeDeveloped colours. No inline styles anywhere (CSP style-src 'self'). */
 .agent-chat {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -5004,6 +5009,26 @@ ul.knowledge-answer-text li + li {
 .agent-chat:not(.agent-chat--compact) {
   height: min(78vh, 860px);
   min-height: 480px;
+}
+.agent-chat > .agent-head,
+.agent-chat > .agent-body {
+  position: relative;
+  z-index: 1;
+}
+/* Network-line backdrop: quiet, and quieter once reading. */
+.agent-chat > .agent-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.9s ease;
+}
+.agent-chat.is-reading > .agent-sky {
+  opacity: 0.22;
 }
 .agent-sr {
   position: absolute;
@@ -5022,7 +5047,6 @@ ul.knowledge-answer-text li + li {
   flex: none;
 }
 .agent-chat button:focus-visible,
-.agent-chat select:focus-visible,
 .agent-launcher:focus-visible {
   outline: 2px solid var(--brand-ink);
   outline-offset: 2px;
@@ -5044,24 +5068,6 @@ ul.knowledge-answer-text li + li {
   width: 18px;
   height: 18px;
 }
-.agent-mark.agent-avatar {
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
-}
-.agent-mark.agent-avatar .agent-icon {
-  width: 14px;
-  height: 14px;
-}
-.agent-mark.agent-mark-lg {
-  width: 52px;
-  height: 52px;
-  box-shadow: 0 0 0 6px var(--brand-tint);
-}
-.agent-mark.agent-mark-lg .agent-icon {
-  width: 24px;
-  height: 24px;
-}
 
 /* Header */
 .agent-head {
@@ -5070,7 +5076,7 @@ ul.knowledge-answer-text li + li {
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 .agent-head-text {
   flex: 1 1 auto;
@@ -5093,6 +5099,9 @@ ul.knowledge-answer-text li + li {
   margin-top: 3px;
   min-width: 0;
 }
+.agent-subtitle:empty {
+  display: none;
+}
 .agent-chip {
   display: inline-block;
   max-width: 100%;
@@ -5105,6 +5114,9 @@ ul.knowledge-answer-text li + li {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.agent-chip[hidden] {
+  display: none;
 }
 .agent-badge {
   flex: none;
@@ -5120,9 +5132,9 @@ ul.knowledge-answer-text li + li {
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 5px 10px;
+  padding: 5px 12px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-2);
   font: inherit;
@@ -5154,55 +5166,13 @@ ul.knowledge-answer-text li + li {
   background: var(--brand-tint);
 }
 
-/* Controls */
+/* Body and thread */
 .agent-body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
 }
-.agent-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 14px;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-muted);
-}
-.agent-field {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.agent-field[hidden] {
-  display: none;
-}
-.agent-client-field {
-  flex: 1 1 200px;
-  max-width: 320px;
-}
-.agent-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.agent-select {
-  min-height: 34px;
-  padding: 5px 28px 5px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-sm);
-  background-color: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  max-width: 100%;
-}
-
-/* Thread */
 .agent-thread {
   flex: 1 1 auto;
   min-height: 0;
@@ -5210,34 +5180,110 @@ ul.knowledge-answer-text li + li {
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
   padding: 20px 18px;
-  background: var(--surface-muted);
   scroll-behavior: auto;
 }
+
+/* Hero: the globe at home, one line of intro, example prompts as pills */
+.agent-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto 0;
+  padding: 8px 4px;
+  text-align: center;
+}
+.agent-globe-home {
+  width: min(240px, 56vw, 30vh);
+  aspect-ratio: 1;
+}
+.agent-globe {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.agent-hero-title {
+  margin: 10px 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.agent-hero-text {
+  max-width: 46ch;
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.agent-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 720px;
+}
+.agent-starter {
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  animation: agent-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transition:
+    border-color 0.12s,
+    background 0.12s,
+    transform 0.12s;
+}
+.agent-starter:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.agent-starter:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.agent-starter:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.agent-starter:hover {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  transform: translateY(-1px);
+}
+
+/* Turns */
 .agent-turn {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .agent-row {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .agent-row-user {
   justify-content: flex-end;
 }
+.agent-row-user .agent-msg-user {
+  animation: agent-rise 0.3s ease both;
+}
 .agent-msg {
   min-width: 0;
-  max-width: min(78%, 720px);
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .agent-msg-user {
-  padding: 10px 14px;
-  border-radius: 16px;
+  max-width: min(78%, 640px);
+  padding: 10px 16px;
+  border-radius: 18px 4px 18px 18px;
   background: var(--brand-ink);
   color: #fff;
 }
@@ -5248,25 +5294,73 @@ ul.knowledge-answer-text li + li {
 .agent-msg-text {
   white-space: pre-wrap;
 }
-.agent-msg-agent {
-  flex: 0 1 auto;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+/* The dock: where the globe sits while searching, and after. An empty
+   (older) dock shows a small brand dot. */
+.agent-dock {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
 }
-.agent-msg-agent .agent-answer {
+.agent-dock:empty::before {
+  content: "";
+  position: absolute;
+  inset: 17px;
+  border-radius: 50%;
+  background: var(--brand);
+  opacity: 0.6;
+}
+.agent-msg-agent {
+  flex: 1 1 auto;
+  max-width: 720px;
+  padding-top: 4px;
+  color: var(--ink);
+}
+.agent-stage {
+  margin: 12px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-ink);
+}
+.agent-resolved {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.agent-answer,
+.agent-msg-agent .agent-answer.knowledge-answer-text {
   margin: 0;
   padding: 0;
-  background: none;
+  border: 0;
   border-radius: 0;
+  background: none;
   color: var(--ink);
   line-height: 1.65;
+  white-space: normal;
 }
-.agent-msg-agent ul.agent-bullets {
-  list-style: none;
+.agent-answer p {
+  margin: 0 0 8px;
+}
+.agent-answer p:first-child {
+  font-size: 15.5px;
+}
+.agent-answer > :last-child {
+  margin-bottom: 0;
+}
+.agent-answer [hidden] {
+  display: none;
+}
+.agent-bullets {
+  margin: 0 0 8px;
   padding: 0;
+  list-style: none;
 }
 .agent-bullets li {
   position: relative;
@@ -5286,6 +5380,56 @@ ul.knowledge-answer-text li + li {
   background: var(--brand);
   transform: rotate(45deg);
 }
+.agent-bullets li.agent-pop-item::before {
+  animation: agent-pop-marker 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.agent-w {
+  animation: agent-word 0.28s ease both;
+}
+.agent-cursor::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent);
+  animation: agent-blink 1s steps(1) infinite;
+}
+.agent-pop {
+  animation: agent-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.agent-rise {
+  animation: agent-rise 0.4s ease both;
+}
+@keyframes agent-word {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes agent-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes agent-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes agent-pop-marker {
+  from {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.2);
+  }
+}
+@keyframes agent-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 .agent-not-covered {
   margin-top: 10px;
   padding: 8px 12px;
@@ -5298,7 +5442,7 @@ ul.knowledge-answer-text li + li {
 }
 .agent-error,
 .agent-hint {
-  margin: 0;
+  margin: 8px 0 0;
   font-size: 14px;
 }
 .agent-msg-foot {
@@ -5322,9 +5466,9 @@ ul.knowledge-answer-text li + li {
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-3);
   font: inherit;
@@ -5393,114 +5537,20 @@ ul.knowledge-answer-text li + li {
   color: var(--brand-ink);
   font-size: 12px;
   line-height: 1.5;
+  animation: agent-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
-/* Thinking: three dots */
-.agent-typing {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-}
-.agent-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brand);
-  opacity: 0.35;
-  animation: agent-dot 1.2s infinite ease-in-out;
-}
-.agent-dot:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.agent-dot:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes agent-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
-/* Empty state */
-.agent-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: auto 0;
-  padding: 12px 4px;
-  text-align: center;
-}
-.agent-empty-title {
-  margin: 14px 0 4px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.agent-empty-text {
-  max-width: 520px;
-  margin: 0 0 18px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-.agent-starters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-  width: 100%;
-  max-width: 720px;
-}
-.agent-starter {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.12s,
-    box-shadow 0.12s;
-}
-.agent-starter:hover {
-  border-color: var(--brand);
-  box-shadow: var(--shadow-md);
-}
-.agent-starter-icon {
-  margin-top: 1px;
-  color: var(--brand);
-}
-.agent-no-orgs {
-  padding: 24px 18px;
-  color: var(--ink-2);
-}
-
-/* Composer */
+/* Composer: a pill with a round send button */
 .agent-composer {
   display: flex;
   align-items: flex-end;
   gap: 8px;
   margin: 12px 18px 0;
-  padding: 6px 6px 6px 14px;
+  padding: 6px 6px 6px 18px;
   border: 1px solid var(--line-2);
-  border-radius: 22px;
+  border-radius: 28px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
 }
 .agent-composer:focus-within {
   border-color: var(--brand);
@@ -5509,15 +5559,15 @@ ul.knowledge-answer-text li + li {
 .agent-input {
   flex: 1 1 auto;
   min-width: 0;
-  max-height: calc(1.5em * 6 + 12px);
-  padding: 7px 0;
+  max-height: calc(1.5em * 6 + 16px);
+  padding: 9px 0;
   border: 0;
   outline: none;
   resize: none;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 .agent-counter {
@@ -5535,8 +5585,8 @@ ul.knowledge-answer-text li + li {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -5561,9 +5611,7 @@ ul.knowledge-answer-text li + li {
   margin: 8px 18px 12px;
   font-size: 12px;
   color: var(--ink-3);
-}
-.agent-chat--compact .agent-composer {
-  margin-bottom: 12px;
+  text-align: center;
 }
 
 /* Compact (widget) */
@@ -5577,20 +5625,38 @@ ul.knowledge-answer-text li + li {
   padding: 12px 12px 12px 14px;
   gap: 10px;
 }
-.agent-chat--compact .agent-controls {
-  padding: 8px 14px;
-}
 .agent-chat--compact .agent-thread {
   padding: 16px 14px;
+  gap: 18px;
+}
+.agent-chat--compact .agent-globe-home {
+  width: min(150px, 40vw, 24vh);
+}
+.agent-chat--compact .agent-hero-title {
+  font-size: 18px;
+}
+.agent-chat--compact .agent-hero-text {
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.agent-chat--compact .agent-dock {
+  width: 36px;
+  height: 36px;
+}
+.agent-chat--compact .agent-dock:empty::before {
+  inset: 12px;
+}
+.agent-chat--compact .agent-row {
+  gap: 8px;
 }
 .agent-chat--compact .agent-msg {
+  font-size: 14px;
+}
+.agent-chat--compact .agent-msg-user {
   max-width: 86%;
 }
 .agent-chat--compact .agent-composer {
   margin: 10px 12px 12px;
-}
-.agent-chat--compact .agent-starters {
-  grid-template-columns: 1fr;
 }
 .agent-chat--compact .agent-open-full span,
 .agent-chat--compact .agent-clear span {
@@ -5628,8 +5694,8 @@ ul.knowledge-answer-text li + li {
   transform: translateY(-2px);
 }
 .agent-launcher .agent-icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 .agent-launcher .agent-launcher-close,
 .agent-widget.is-open .agent-launcher .agent-launcher-open {
@@ -5637,6 +5703,36 @@ ul.knowledge-answer-text li + li {
 }
 .agent-widget.is-open .agent-launcher .agent-launcher-close {
   display: block;
+}
+/* The launcher's tiny globe: meridians turn, a spark orbits. */
+.agent-lg-meridian {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: agent-lg-turn 4s linear infinite;
+}
+.agent-lg-meridian-2 {
+  animation-delay: -2s;
+}
+.agent-lg-spark {
+  fill: var(--accent);
+  transform-origin: 12px 12px;
+  animation: agent-lg-orbit 6s linear infinite;
+}
+@keyframes agent-lg-turn {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes agent-lg-orbit {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .agent-panel {
   position: fixed;
@@ -5646,7 +5742,7 @@ ul.knowledge-answer-text li + li {
   display: flex;
   flex-direction: column;
   width: 400px;
-  height: min(600px, calc(100vh - 120px));
+  height: min(620px, calc(100vh - 120px));
   max-width: calc(100vw - 32px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -5681,15 +5777,21 @@ ul.knowledge-answer-text li + li {
     height: calc(100vh - 140px);
     min-height: 420px;
   }
-  .agent-head,
-  .agent-controls {
+  .agent-head {
     padding-left: 12px;
     padding-right: 12px;
   }
   .agent-thread {
     padding: 14px 10px;
   }
-  .agent-msg {
+  .agent-dock {
+    width: 36px;
+    height: 36px;
+  }
+  .agent-dock:empty::before {
+    inset: 12px;
+  }
+  .agent-msg-user {
     max-width: 88%;
   }
   .agent-composer {
@@ -5699,22 +5801,18 @@ ul.knowledge-answer-text li + li {
   .agent-clear span {
     display: none;
   }
-  .agent-client-field {
-    flex-basis: 100%;
-    max-width: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent-dot {
-    animation: none;
-    opacity: 0.7;
+  .agent-chat *,
+  .agent-chat *::before,
+  .agent-chat *::after,
+  .agent-launcher *,
+  .agent-launcher {
+    animation: none !important;
+    transition: none !important;
   }
-  .agent-launcher,
-  .agent-chevron,
-  .agent-starter {
-    transition: none;
-  }
-  .agent-launcher:hover {
+  .agent-launcher:hover,
+  .agent-starter:hover {
     transform: none;
   }
 }

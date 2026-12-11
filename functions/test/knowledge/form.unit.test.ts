@@ -2,7 +2,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readDocx, readZipEntry } from "../../src/knowledge/docx";
-import { bedevelopedLeads, FormError, parseAgreed, parseSessionForm, parseUkDate, sameClient } from "../../src/knowledge/form";
+import {
+  agreedNoteFor,
+  bedevelopedLeads,
+  FormError,
+  parseAgreed,
+  parseSessionForm,
+  parseUkDate,
+  sameClient,
+  splitDateCell,
+} from "../../src/knowledge/form";
+import type { DocxBlock } from "../../src/knowledge/docx";
 import { BEDEVELOPED_STAFF } from "../../src/knowledge/types";
 
 const fixture = (n: string) => readFileSync(join(__dirname, "fixtures", n));
@@ -98,5 +108,75 @@ describe("field helpers", () => {
     ]);
     expect(bedevelopedLeads(["George (BeDeveloped)"], BEDEVELOPED_STAFF)).toEqual(["George Berrington"]);
     expect(bedevelopedLeads(["Luke Jones (CFO, Acme)"], BEDEVELOPED_STAFF)).toEqual([]);
+  });
+});
+
+// The shape of Luke's first real form (24 Nov 2026), with made-up content.
+// The real file is client data and is not committed.
+function realShapedForm(opts: { date?: string; nextDate?: string } = {}): DocxBlock[] {
+  return [
+    { kind: "p", text: "Session Details" },
+    {
+      kind: "table",
+      rows: [
+        ["Pillar", "Pillar 1: Strategy, ICP & Market Positioning"],
+        ["Client", "Example Partners"],
+        ["Date", opts.date ?? "24/11/2026"],
+        ["Session", "Consolidated Pillar 1 record built from several calls"],
+        ["Attendees", "Pat Example, Example Partners\nLuke Badiali, BeDeveloped"],
+        ["Captured by", "Luke Badiali"],
+      ],
+    },
+    { kind: "p", text: "3. Solutions & Recommendations" },
+    {
+      kind: "table",
+      rows: [
+        ["Area", "Solution or recommendation given", "Agreed?"],
+        ["Ideal Customer Profile", "Mid-sized firms", "Yes. Working definition, reviewed quarterly"],
+        ["Market segmentation", "Three segments", "Yes"],
+        ["Category framing", "Senior partner framing", "Partly. Trading name still open"],
+        ["Other", "Public sector excluded", "Open"],
+      ],
+    },
+    { kind: "p", text: "5. Next Session" },
+    { kind: "table", rows: [["Date", opts.nextDate ?? "02/12/2026 (monthly call)"], ["Focus", "Review results"]] },
+  ];
+}
+
+describe("real-form wording (Luke's first real form, 24 Nov 2026)", () => {
+  it("keeps a note written after the next session date instead of rejecting the form", () => {
+    const f = parseSessionForm(realShapedForm());
+    expect(f.nextSession).toEqual({ date: "2026-12-02", focus: "Review results", preparation: "", dateNote: "(monthly call)" });
+  });
+
+  it("accepts a next session date of TBC, keeping the text", () => {
+    const f = parseSessionForm(realShapedForm({ nextDate: "TBC" }));
+    expect(f.nextSession.date).toBe("");
+    expect(f.nextSession.dateNote).toBe("TBC");
+  });
+
+  it("accepts a session date with a note after it, but still needs a date", () => {
+    expect(parseSessionForm(realShapedForm({ date: "24/11/2026 (consolidated)" })).sessionDate).toBe("2026-11-24");
+    expect(() => parseSessionForm(realShapedForm({ date: "late November" }))).toThrow(/must start with DD\/MM\/YYYY/);
+  });
+
+  it("keeps the Agreed? wording when it says more than the status", () => {
+    const f = parseSessionForm(realShapedForm());
+    expect(f.recommendations.map((r) => [r.agreed, r.agreedNote])).toEqual([
+      ["yes", "Yes. Working definition, reviewed quarterly"],
+      ["yes", undefined],
+      ["pending", "Partly. Trading name still open"],
+      ["pending", undefined],
+    ]);
+  });
+
+  it("splitDateCell and agreedNoteFor edge cases", () => {
+    expect(splitDateCell("02/12/2026", "d")).toEqual({ date: "2026-12-02", note: "" });
+    expect(splitDateCell("02/12/2026 - monthly call", "d")).toEqual({ date: "2026-12-02", note: "monthly call" });
+    expect(splitDateCell("", "d")).toEqual({ date: "", note: "" });
+    expect(() => splitDateCell("31/02/2026 call", "d")).toThrow(FormError);
+    expect(agreedNoteFor("Yes.")).toBe("");
+    expect(agreedNoteFor("[Yes/No]")).toBe("");
+    expect(agreedNoteFor("No, too expensive")).toBe("No, too expensive");
   });
 });

@@ -81,6 +81,17 @@ export async function standaloneQuestion(
   }
 }
 
+/**
+ * Whether a question is about what changed or what was said before. Only then
+ * are earlier (superseded) versions retrieved; otherwise the agent sees the
+ * current material alone.
+ */
+export function asksAboutHistory(question: string): boolean {
+  return /\b(chang\w*|(said|was|were|had|did|agreed|thought) (it )?before|before (that|this|then|the (change|update|new))|earlier (version|form|document|session|position|view|advice)|previous\w*|prior (version|position|advice)|history|historic\w*|used to|original\w*|old version|updated|revised|versions?|difference|differ|evolv\w*|replaced|superseded|first session|last time|initially|at first|since the)\b/i.test(
+    question,
+  );
+}
+
 /** 8 let overview chunks crowd out specific rows (eval, 17 Nov 2026). */
 export const RETRIEVE_LIMIT = 12;
 export const NOTHING_YET =
@@ -107,8 +118,9 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     query,
     pillar: input.pillar,
     limit: RETRIEVE_LIMIT,
-    // Earlier versions, labelled; the prompt says the current position wins.
-    superseded: MAX_SUPERSEDED_HITS,
+    // Earlier versions only when the question asks about change or history
+    // (live check, 11 Dec: the model brought them up unasked otherwise).
+    superseded: asksAboutHistory(query) || asksAboutHistory(question) ? MAX_SUPERSEDED_HITS : 0,
   });
   const rewritten = query !== question ? { standaloneQuestion: query } : {};
   if (!hits.some((h) => h.supersededAt === undefined)) {

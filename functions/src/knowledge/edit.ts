@@ -10,7 +10,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { documentHeader, rebuildChunkText } from "./chunker";
 import type { Embedder } from "./embedder";
-import { currentChunkDocs, slugify, versionsOf } from "./store";
+import { currentChunkDocs, slugify, versionsOf, withUploaderNames } from "./store";
 import { cleanLine, listCustomTags, normaliseCustomValues, tagKey, tagsLine } from "./tags";
 import {
   RECORDS_COLLECTION,
@@ -66,7 +66,7 @@ async function loadRecord(db: Firestore, recordId: string): Promise<Record<strin
 }
 
 export async function listVersions(db: Firestore, recordId: string): Promise<KnowledgeVersion[]> {
-  return versionsOf(await loadRecord(db, recordId));
+  return withUploaderNames(db, versionsOf(await loadRecord(db, recordId)));
 }
 
 /** Title as typed by an admin: one line, control characters out, 1..200 characters. */

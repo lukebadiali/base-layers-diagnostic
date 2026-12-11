@@ -259,6 +259,8 @@ export interface KnowledgeVersion {
   sessionDate?: string;
   uploadedAt: string;
   uploadedBy: string;
+  /** Uploader's name or email from users/{uid}, added when versions are listed. */
+  uploadedByName?: string;
   chunkCount: number;
   supersededAt?: string;
 }

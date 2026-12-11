@@ -192,6 +192,24 @@ export function versionsOf(data: Record<string, unknown> | undefined): Knowledge
   ];
 }
 
+/**
+ * Versions with the uploader's name (or email) from users/{uid}, so staff see
+ * a person rather than an account id (live check, 11 Dec 2026). Unknown
+ * accounts keep the id.
+ */
+export async function withUploaderNames(db: Firestore, versions: KnowledgeVersion[]): Promise<KnowledgeVersion[]> {
+  const uids = [...new Set(versions.map((v) => v.uploadedBy).filter((u) => u && u.length <= 128 && !u.includes("/")))];
+  if (!uids.length) return versions;
+  const snaps = await Promise.all(uids.map((u) => db.collection("users").doc(u).get()));
+  const names = new Map<string, string>();
+  for (const s of snaps) {
+    if (!s.exists) continue;
+    const name = String(s.get("name") ?? "").trim() || String(s.get("email") ?? "").trim();
+    if (name) names.set(s.id, name);
+  }
+  return versions.map((v) => (names.has(v.uploadedBy) ? { ...v, uploadedByName: names.get(v.uploadedBy) } : v));
+}
+
 interface VersionedWrite {
   recordId: string;
   orgId: string;
@@ -536,6 +554,11 @@ export async function orgCoverage(db: Firestore, orgId: string): Promise<OrgCove
       customTags: customOf(d),
     }))
     .sort((a, b) => PILLAR_ORDER.indexOf(a.pillar) - PILLAR_ORDER.indexOf(b.pillar));
+  const named = await withUploaderNames(db, [...pillars, ...documents].flatMap((r) => r.versions));
+  const nameOf = new Map(named.map((v) => [v.uploadedBy, v.uploadedByName]));
+  for (const r of [...pillars, ...documents]) {
+    r.versions = r.versions.map((v) => (nameOf.get(v.uploadedBy) ? { ...v, uploadedByName: nameOf.get(v.uploadedBy) } : v));
+  }
   const all = [...pillars, ...documents];
   const status = !all.length ? "none" : all.some((p) => p.status === "current") ? "current" : "archived";
   return { status, pillars, documents };

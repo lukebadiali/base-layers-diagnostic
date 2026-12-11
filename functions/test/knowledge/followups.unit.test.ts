@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { asksAboutHistory } from "../../src/knowledge/ask";
 import { handleAsk, handleIngest, type Caller, type HandlerDeps } from "../../src/knowledge/handlers";
 import { QUERIES_COLLECTION } from "../../src/knowledge/logs";
 import { FakeFirestore, hashingEmbedder, stubAnswerer, stubDescriber, type StubAnswerer } from "./fakes";
@@ -226,4 +227,21 @@ describe("staff questions across all clients, with history", () => {
     ).resolves.toMatchObject({ answered: true });
     expect(embedder.calls.slice(-2).map((c) => c[0])).toEqual(["Which clients do that?", "Which clients do that?"]);
   });
+});
+
+
+describe("asksAboutHistory (earlier versions only when asked, live check 11 Dec 2026)", () => {
+  it.each([
+    "Has that changed from the earlier version?",
+    "What did we agree before the update?",
+    "How has our ICP evolved since the first session?",
+    "What was the previous value proposition?",
+    "Show me the history of our pricing decision",
+  ])("history question: %s", (q) => expect(asksAboutHistory(q)).toBe(true));
+  it.each([
+    "How many working days before the session should the pre-session questionnaire go out?",
+    "Who is our ideal customer?",
+    "What action points did we agree?",
+    "When is the next session?",
+  ])("not a history question: %s", (q) => expect(asksAboutHistory(q)).toBe(false));
 });

@@ -1,0 +1,81 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "7",
+  "pillarField": "Pillar 7: Marketing Campaigning & Alignment",
+  "date": "26/10/2026",
+  "sessionName": "Pillar 7 - Founder and LP marketing alignment",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the marketing alignment session with Charlotte and Adrian. A specialist B2B agency starts on 1 November on a £6,500 a month retainer for six months, in line with the Review decision not to hire yet. The team agreed shared objectives, the founder buyer journey, a Q1 2027 campaign and a one-day hand-off rule. Fortnightly stand-ups were rejected and shared KPIs are still open.",
+  "discussion": [
+    {
+      "topic": "The agency",
+      "keyPoints": "Charlotte chose the agency with private markets experience over a generalist. Retainer is £6,500 a month for six months from 1 November."
+    },
+    {
+      "topic": "Founders and LPs compete for time",
+      "keyPoints": "Fund III LP marketing and founder campaigns both need the partners. Charlotte's view: Fund III wins any clash before first close."
+    },
+    {
+      "topic": "Founder journey",
+      "keyPoints": "Adrian described how founders move: years of loose awareness, then a trigger (health, a big contract lost, an approach from a rival), then a quick decision. Content needs to be there before the trigger."
+    },
+    {
+      "topic": "Messaging drift",
+      "keyPoints": "Adrian found three different descriptions of Ottermead in use, including 'lower mid-market private equity' on LinkedIn."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Shared objectives and revenue alignment",
+      "recommendation": "Give origination and marketing one shared target: 40% proprietary bolt-ons by end 2027; the agency is measured on founder first meetings, not impressions.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Buyer journey",
+      "recommendation": "Map the founder journey (aware, trusting, triggered, first meeting, offer) and assign content to each step.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Campaign planning with sales input",
+      "recommendation": "Plan campaigns quarterly with Adrian; the Q1 2027 campaign is 'Succession without selling out', aimed at fire and life safety founders.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Messaging consistency",
+      "recommendation": "Brief the agency on the Pillar 2 messaging hierarchy; every founder-facing asset uses it, and the LinkedIn description is updated.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Lead hand-off and feedback loops",
+      "recommendation": "The agency passes any founder reply to the origination associate within one working day, logged in Affinity.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Shared KPIs",
+      "recommendation": "Report one monthly scorecard: founder first meetings, proprietary share, cost per first meeting and LP meetings.",
+      "agreed": "Pending. Charlotte wants LP metrics agreed separately"
+    },
+    {
+      "area": "Communication rhythms",
+      "recommendation": "Hold a fortnightly 30-minute origination and marketing stand-up.",
+      "agreed": "No. Monthly is enough while the agency is on trial"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Brief the agency on the messaging hierarchy",
+      "owner": "George Berrington",
+      "due": "02/11/2026"
+    }
+  ],
+  "nextDate": "02/11/2026",
+  "nextFocus": "Pillar 8: introducers, advisers and alliances.",
+  "nextPreparation": "Adrian to list every adviser and accountant who introduced a deal since 2021."
+}

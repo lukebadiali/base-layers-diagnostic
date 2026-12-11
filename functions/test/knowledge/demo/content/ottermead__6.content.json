@@ -1,0 +1,91 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "6",
+  "pillarField": "Pillar 6: Revenue Operations & Systems",
+  "date": "19/10/2026",
+  "sessionName": "Pillar 6 - Deal CRM and origination operations",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the systems session with Adrian and Priya. The team chose Affinity as the deal CRM, to be live by 30 November within the £30,000 budget set at the Review, with Priya as data owner, a weekly origination dashboard and an SOP for logging meetings. Giving platform CEOs direct CRM access was rejected.",
+  "discussion": [
+    {
+      "topic": "CRM options",
+      "keyPoints": "Priya compared Affinity (about £22,000 a year for 10 seats) and DealCloud (about £60,000 a year plus implementation). Priya prefers Affinity for its relationship mapping from email; Adrian worried that partners will not log anything by hand."
+    },
+    {
+      "topic": "Data to load",
+      "keyPoints": "Adrian's 140 founder relationships, the 412 profiled targets (now re-cut for lift and pressure-system inspection), 9 corporate finance firms and around 30 accountants."
+    },
+    {
+      "topic": "Founder personal data",
+      "keyPoints": "Challenge raised by Priya: holding founder ages and succession notes needs a clear lawful basis under UK GDPR. Ottermead's compliance officer is to review."
+    },
+    {
+      "topic": "Platform CEOs",
+      "keyPoints": "Beaconfield's CEO has asked to see the bolt-on pipeline for his platform."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "CRM architecture",
+      "recommendation": "Use Affinity as the deal CRM, live by 30 November, with one record per company, founder and intermediary.",
+      "agreed": "Yes. Within the £30,000 budget set at the Review"
+    },
+    {
+      "area": "Data structure, hygiene and governance",
+      "recommendation": "Make segment, lead score, stage and source mandatory fields; Priya is the data owner and runs a monthly hygiene check.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Sales automation and workflows",
+      "recommendation": "Create a task automatically when a Companies House filing or director change hits a Tier A target.",
+      "agreed": "Pending. Depends on Affinity's integration options"
+    },
+    {
+      "area": "Reporting dashboards and KPIs",
+      "recommendation": "Build a weekly origination dashboard: new conversations, first meetings, proprietary share of bolt-ons and stage conversion.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Tech stack and integration",
+      "recommendation": "Connect Affinity to Outlook and calendars so meetings and emails log automatically.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Process standardisation (SOPs)",
+      "recommendation": "Write an SOP that every founder meeting is logged within 24 hours with stage and next step.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Cross-functional alignment",
+      "recommendation": "Give the Beaconfield and Clearwell CEOs read access to the bolt-on pipeline for their platform.",
+      "agreed": "No. Partners only; platform CEOs get a monthly summary"
+    },
+    {
+      "area": "Pitch deck, information pack and proposal review",
+      "recommendation": "George to review the draft 8-page founder pack against the Pillar 2 messaging hierarchy before it goes live.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Sign the Affinity order form",
+      "owner": "Priya Raman",
+      "due": "30/10/2026"
+    },
+    {
+      "action": "Get the compliance officer's view on founder data",
+      "owner": "Priya Raman",
+      "due": "06/11/2026"
+    }
+  ],
+  "nextDate": "26/10/2026",
+  "nextFocus": "Pillar 7: founder and LP marketing with the new agency.",
+  "nextPreparation": "Charlotte to bring the Fund III marketing plan and the two agency proposals."
+}

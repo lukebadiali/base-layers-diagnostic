@@ -1,0 +1,87 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "1",
+  "pillarField": "Pillar 1: Strategy, ICP & Market Positioning",
+  "date": "14/09/2026",
+  "sessionName": "Pillar 1 - Bolt-on target profile and segment focus",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington worked with Charlotte, Adrian and Priya to define who Ottermead should be buying. Using the deal log, the team agreed a written bolt-on profile built around recurring maintenance and inspection revenue, three target segments, and a positioning as the compliance services specialist. Paying a premium for proprietary deals was rejected.",
+  "discussion": [
+    {
+      "topic": "What the platforms need",
+      "keyPoints": "Beaconfield Compliance Group (fire and life safety, £41m revenue, £7.2m EBITDA) needs 4 to 5 bolt-ons a year. Clearwell Testing (water hygiene, £12m revenue) needs 2 to 3. Charlotte said both platform CEOs complain that the bolt-ons they are shown are the wrong shape."
+    },
+    {
+      "topic": "Which bolt-ons worked",
+      "keyPoints": "The best bolt-ons had more than 60% of revenue from recurring maintenance and inspection contracts; the worst were install-heavy project businesses. Adrian's view: recurring revenue should be the first filter. Challenge raised by Priya: recurring-heavy businesses command higher prices."
+    },
+    {
+      "topic": "Competition for deals",
+      "keyPoints": "Three rival consolidators, all backed by larger funds, bid on 9 of the last 12 adviser-led deals Ottermead looked at. Ottermead won 2 of those 9."
+    },
+    {
+      "topic": "How Ottermead describes itself",
+      "keyPoints": "Today the website says 'lower mid-market private equity'. Charlotte felt this makes Ottermead sound like every other fund; Adrian wants to lead with the sector."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Ideal Customer Profile",
+      "recommendation": "Target founder- or family-owned UK compliance services businesses with £1.5m to £6m EBITDA, at least 60% recurring maintenance or inspection revenue, and a founder aged 55 or over or with no succession plan.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Market segmentation",
+      "recommendation": "Focus proprietary origination on three segments: fire and life safety, water hygiene testing, and security systems integration.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Positioning and differentiation",
+      "recommendation": "Position Ottermead as the compliance services specialist, using Beaconfield's 9 bolt-ons as proof and promising founders their brand is kept for at least 24 months.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Category framing",
+      "recommendation": "Describe Ottermead as a 'sector-specialist buy-and-build investor' rather than 'lower mid-market private equity' on the website and in all founder materials.",
+      "agreed": "Pending. Charlotte to test with two LPs first"
+    },
+    {
+      "area": "Competitive landscape",
+      "recommendation": "Keep a win/loss log on every deal where one of the three rival consolidators bids, recording price, structure and the founder's stated reason.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Commercial strategy",
+      "recommendation": "Set a target that 40% of bolt-ons are proprietary by the end of 2027, up from 23% (7 of 31) today.",
+      "agreed": "Yes. Subject to investment committee sign-off on 21 September"
+    },
+    {
+      "area": "Pricing and value",
+      "recommendation": "Allow up to 1x EBITDA above the normal entry range for proprietary deals with more than 70% recurring revenue.",
+      "agreed": "No. Hold entry at 5.5x to 6.5x EBITDA and compete on speed and certainty instead"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Draft a one-page bolt-on profile per platform",
+      "owner": "George Berrington",
+      "due": "18/09/2026"
+    },
+    {
+      "action": "Take the 40% proprietary target to investment committee",
+      "owner": "Charlotte Fenwick",
+      "due": "21/09/2026"
+    }
+  ],
+  "nextDate": "21/09/2026",
+  "nextFocus": "Pillar 2: a value proposition founders in the three segments will respond to.",
+  "nextPreparation": "Priya to pull Beaconfield's growth and staff retention figures; Adrian to bring three things founders said when they chose Ottermead."
+}

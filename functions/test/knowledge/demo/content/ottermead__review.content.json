@@ -1,0 +1,103 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "review",
+  "pillarField": "Review: 30-Day Commercial Audit",
+  "date": "07/09/2026",
+  "sessionName": "30-Day Commercial Audit - findings and priorities",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Read-out of the 30-day commercial audit of Ottermead Capital Partners, led by Luke Badiali with George Berrington. Over 30 days BeDeveloped ran 22 interviews (the three partners, 6 portfolio CEOs, 4 corporate finance advisers and 5 founders who sold to Ottermead) and reviewed the deal log of 61 transactions since 2021. The headline is that Ottermead's buy-and-build model depends on corporate finance advisers for 77% of its bolt-ons, which pushes entry prices up, and that founder relationships sit in partners' inboxes rather than in any system. Fund III (target £600m, first close planned for Q3 2027) needs a proprietary origination story that LPs can diligence.",
+  "discussion": [
+    {
+      "topic": "Where bolt-ons come from",
+      "keyPoints": "Of the 31 bolt-ons completed across the Beaconfield Compliance Group and Clearwell Testing platforms since 2021, 24 came through corporate finance advisers and 7 were proprietary. Adviser-led deals averaged 7.4x EBITDA at entry against 5.6x for proprietary deals. Adrian's view: proprietary origination is where the returns are made. Challenge raised by Charlotte: the partners do not have the time to run it themselves."
+    },
+    {
+      "topic": "Audit scores by Base Layer",
+      "keyPoints": "Each layer was scored 1 to 5. Strongest: Financial & Commercial Modelling (4) and Customer Success, Retention & Expansion (3). Weakest: Revenue Operations & Systems (1), Marketing Campaigning & Alignment (1) and Demand Generation (2). The other five layers scored 2."
+    },
+    {
+      "topic": "Systems and data",
+      "keyPoints": "The deal pipeline is an Excel tracker kept by Priya, plus partners' Outlook folders. Adrian holds around 140 founder relationships that are in no system at all. Priya said the tracker is out of date within a week of any update."
+    },
+    {
+      "topic": "Fund III",
+      "keyPoints": "Fund II (£420m, 2022 vintage) is about 55% deployed. Charlotte said placement agents have already been asked by two LPs what Ottermead's origination edge is, and the current answer is anecdotal."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "1. Strategy, ICP & Market Positioning",
+      "recommendation": "Write down a bolt-on target profile for each platform before any outreach work starts, so origination effort goes to deals the platforms can actually absorb.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "2. Value Proposition & Commercial Narrative",
+      "recommendation": "Replace the generic 'partnership capital' fund deck with one founder-facing narrative built on Beaconfield's track record.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "3. Demand Generation & Behavioural Drivers",
+      "recommendation": "Run a structured proprietary outreach programme so that a larger share of bolt-ons comes direct rather than through advisers.",
+      "agreed": "Pending. Charlotte to confirm how much partner time can be given to it"
+    },
+    {
+      "area": "4. Sales Execution & Enablement",
+      "recommendation": "Introduce a standard first-meeting and founder discovery guide used by every partner and investment director.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "5. Pipeline Architecture & Conversion",
+      "recommendation": "Define deal stages with clear exit criteria so the pipeline can be measured and forecast.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "6. Revenue Operations & Systems",
+      "recommendation": "Replace the Excel tracker with a relationship CRM by the end of November.",
+      "agreed": "Yes. Budget up to £30,000 a year"
+    },
+    {
+      "area": "7. Marketing Campaigning & Alignment",
+      "recommendation": "Hire a full-time marketing manager to run founder and LP marketing.",
+      "agreed": "No. Use a specialist agency for six months first, then decide"
+    },
+    {
+      "area": "8. Partnerships & Channel Development",
+      "recommendation": "Formalise introducer relationships with regional accountancy firms that advise founder-owned compliance businesses.",
+      "agreed": "Pending"
+    },
+    {
+      "area": "9. Customer Success, Retention & Expansion",
+      "recommendation": "Survey every founder who has sold to Ottermead since 2019 to find out what the post-deal experience is really like.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "10. Financial & Commercial Modelling",
+      "recommendation": "Build a cost-and-return model for the origination engine before committing budget.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Export the full deal log since 2021 with source, entry multiple and segment",
+      "owner": "Priya Raman",
+      "due": "11/09/2026"
+    },
+    {
+      "action": "List the 140 founder relationships with company, segment and last contact date",
+      "owner": "Adrian Holt",
+      "due": "11/09/2026"
+    }
+  ],
+  "nextDate": "14/09/2026",
+  "nextFocus": "Pillar 1: the bolt-on target profile and which segments to focus on.",
+  "nextPreparation": "Priya to bring the deal log; Adrian to bring the founder relationship list."
+}

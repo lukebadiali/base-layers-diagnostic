@@ -1,0 +1,107 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "2",
+  "pillarField": "Pillar 2: Value Proposition & Commercial Narrative",
+  "date": "21/09/2026",
+  "sessionName": "Pillar 2 - Value proposition and proof for FM buyers",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)",
+    "Sam Kerrigan (Head of Marketing)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the value proposition session with Martin, Fiona and Sam. The outcome data from 20 projects gave the proposition its numbers: 17% average cut in agency spend and payback in 4.5 months. The team agreed the core proposition, three buyer variants, Martin's 60-second pitch and a Workforce Health Check one-pager at £18,500. Naming the FM client in a case study was not possible.",
+  "discussion": [
+    {
+      "topic": "Outcomes from 20 projects",
+      "keyPoints": "Average agency spend reduction 17%, absence down 2.1 days per full-time employee a year, payback within 4.5 months. The best housing result was £1.2m a year saved at a 14,000-home housing association in Yorkshire."
+    },
+    {
+      "topic": "How FM buyers talk",
+      "keyPoints": "FM contracts run on 4% to 6% margins, TUPE transfers and SLA penalties. Martin said an FM COO thinks in contract margin, not in 'workforce'."
+    },
+    {
+      "topic": "Proof in FM",
+      "keyPoints": "The 19% agency spend cut at the £400m-revenue FM provider is the strongest proof. Challenge raised by Fiona: that client will not allow its name to be used."
+    },
+    {
+      "topic": "Why now",
+      "keyPoints": "The April 2027 National Living Wage rise and higher employer costs squeeze contract margins that were bid two or three years ago. Sam's view: this is the hook for the first campaign."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Core value proposition",
+      "recommendation": "'We cut frontline agency spend and absence so your contracts make the margin you bid them at.'",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Quantified value",
+      "recommendation": "Quote a 17% average cut in agency spend and payback within 4.5 months across 20 projects.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Differentiation",
+      "recommendation": "Every team mixes operations and people consultants, and Wrenfold Pell sells no software.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Why change and why now",
+      "recommendation": "Use the April 2027 wage rise and the squeeze on contract margins as the reason to act this year.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Messaging hierarchy",
+      "recommendation": "Headline proposition, then three pillars (agency spend, absence, retention), each with one number.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "ICP and persona variants",
+      "recommendation": "Three variants: the COO (contract margin and SLAs), the Chief People Officer (retention and absence) and the CFO (payback).",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Objection pre-emption",
+      "recommendation": "Answer 'you are housing people' by leading with the FM project before any housing work.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Commercial storytelling",
+      "recommendation": "Build three short client stories (one FM, two housing) that every consultant can tell in two minutes.",
+      "agreed": "Pending. Sam to draft them first"
+    },
+    {
+      "area": "Executive articulation",
+      "recommendation": "Martin's 60-second pitch: the problem, the 17% number and the Health Check as the next step.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Case studies and proof",
+      "recommendation": "Publish a named case study with the £400m-revenue FM provider.",
+      "agreed": "No. Client declined to be named; anonymised version only"
+    },
+    {
+      "area": "Sales materials",
+      "recommendation": "A one-page Workforce Health Check sheet (6 weeks, £18,500 fixed fee) and a two-page FM capability statement.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Draft the Workforce Health Check one-pager",
+      "owner": "Sam Kerrigan",
+      "due": "02/10/2026"
+    },
+    {
+      "action": "Write the anonymised FM case study",
+      "owner": "Fiona Pell",
+      "due": "09/10/2026"
+    }
+  ],
+  "nextDate": "28/09/2026 (George to lead)",
+  "nextFocus": "Pillar 3: the demand programme for FM.",
+  "nextPreparation": "Sam to bring the current marketing budget and LinkedIn data; Martin to bring a list of FM firms he knows."
+}

@@ -1,0 +1,81 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "7",
+  "pillarField": "Pillar 7: Marketing Campaigning & Alignment",
+  "date": "26/10/2026",
+  "sessionName": "Pillar 7 - Marketing and sales working as one",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Sam Kerrigan (Head of Marketing)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the alignment session with Martin and Sam. The first London roundtable on 15 October brought 9 FM COOs and 3 discovery calls. The team agreed a shared FM target, a mapped buyer journey, a Q1 campaign planned with the principals, a 48-hour hand-off rule and consistent messaging. A weekly revenue meeting was rejected in favour of fortnightly; shared KPIs are still open.",
+  "discussion": [
+    {
+      "topic": "First roundtable",
+      "keyPoints": "15 October, London: 9 FM COOs attended and 3 asked for a discovery call. Sam's view: the format works and should be the core of FM demand."
+    },
+    {
+      "topic": "A team of one",
+      "keyPoints": "Sam is the whole marketing team. Principals rarely share content and do not tell Sam what they hear from clients."
+    },
+    {
+      "topic": "Messaging",
+      "keyPoints": "Martin noticed the website still says 'HR and operations consultancy for housing'."
+    },
+    {
+      "topic": "Meetings",
+      "keyPoints": "Challenge raised by Martin: the consultants already have too many internal meetings."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Shared objectives and revenue alignment",
+      "recommendation": "Marketing and sales share one target: FM at 25% of new sales by FY28, with £600,000 of FM pipeline by the end of March 2027.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Buyer journey",
+      "recommendation": "Map the FM COO journey from the Frontline Workforce Index to roundtable, benchmark, discovery and Health Check.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Campaign planning with sales input",
+      "recommendation": "Plan the Q1 2027 'Margin you bid' campaign with the four principals, timed to the April wage rise.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Messaging consistency",
+      "recommendation": "Update the website and LinkedIn to the Pillar 2 proposition by the end of November.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Lead hand-off and feedback loops",
+      "recommendation": "Sam hands every roundtable attendee who asks for a follow-up to a principal within 48 hours; principals log the outcome in HubSpot.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Shared KPIs",
+      "recommendation": "One monthly scorecard: roundtable attendees, discovery calls, Health Checks sold and FM pipeline.",
+      "agreed": "Pending. Martin wants utilisation on it too"
+    },
+    {
+      "area": "Communication rhythms",
+      "recommendation": "A weekly 30-minute Monday revenue meeting.",
+      "agreed": "No. Fortnightly, chaired by Fiona"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Rewrite the website home page",
+      "owner": "Sam Kerrigan",
+      "due": "27/11/2026"
+    }
+  ],
+  "nextDate": "02/11/2026",
+  "nextFocus": "Pillar 8: partners for the FM move.",
+  "nextPreparation": "Martin to list software vendors and firms already referring work."
+}

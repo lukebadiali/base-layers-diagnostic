@@ -1,0 +1,91 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "4",
+  "pillarField": "Pillar 4: Sales Execution & Enablement",
+  "date": "05/10/2026",
+  "sessionName": "Pillar 4 - Selling outside the frameworks",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the sales execution session with Martin and Fiona. Fiona agreed that four principal consultants will be trained to sell, with Luke coaching them monthly using CLEAR, which settles the open point from the Review. The team agreed a light qualification method, a discovery guide, a no-discount rule, a 10-slide FM deck and a one-day proposal template. A video case study was rejected on cost.",
+  "discussion": [
+    {
+      "topic": "Frameworks versus direct",
+      "keyPoints": "Framework bids follow a set format and the team is good at them. Direct selling needs discovery and a point of view, which only Martin and Fiona do well."
+    },
+    {
+      "topic": "Principals selling",
+      "keyPoints": "Fiona's earlier worry was delivery quality. She now accepts four principals (two in Leeds, two in London) should sell, with coaching."
+    },
+    {
+      "topic": "Proposals",
+      "keyPoints": "A direct proposal takes about four days to write and every one starts from a blank page. Discovery calls have no structure."
+    },
+    {
+      "topic": "Discounting",
+      "keyPoints": "Challenge raised by Martin: FM buyers push hard on price. Two of the last five direct deals were discounted by 15%."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Sales methodology",
+      "recommendation": "Use a light MEDDICC with six fields: metrics, economic buyer, decision process, pain, champion and timing.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Discovery and qualification",
+      "recommendation": "A discovery guide that asks for agency spend, absence, turnover and contract margin data before any proposal.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Forecasting inputs",
+      "recommendation": "Principals give a win probability and close month on every opportunity over £50,000.",
+      "agreed": "Pending. Until HubSpot is decided"
+    },
+    {
+      "area": "Objection handling and negotiation",
+      "recommendation": "Never discount the Workforce Health Check; trade scope instead.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Call coaching (CLEAR)",
+      "recommendation": "Luke coaches the four principal consultants monthly using CLEAR, from October to March.",
+      "agreed": "Yes. This settles the Review's open point on principals selling"
+    },
+    {
+      "area": "Pitch decks and presentations",
+      "recommendation": "A 10-slide FM deck built on the Pillar 2 messaging hierarchy.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Proposals and SOWs",
+      "recommendation": "One proposal template written in a day at most, with a fixed SOW for the Health Check.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Collateral and case studies",
+      "recommendation": "Film a video case study with the housing association CEO from the Yorkshire project.",
+      "agreed": "No. About £12,000; not this year"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Write the discovery guide",
+      "owner": "Luke Badiali",
+      "due": "09/10/2026"
+    },
+    {
+      "action": "Build the proposal template",
+      "owner": "Fiona Pell",
+      "due": "16/10/2026"
+    }
+  ],
+  "nextDate": "12/10/2026",
+  "nextFocus": "Pillar 5: pipeline stages and conversion.",
+  "nextPreparation": "Fiona to export the pipeline from Capsule with values and dates."
+}

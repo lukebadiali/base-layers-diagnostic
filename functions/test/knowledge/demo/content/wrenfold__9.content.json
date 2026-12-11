@@ -1,0 +1,91 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "9",
+  "pillarField": "Pillar 9: Customer Success, Retention & Expansion",
+  "date": "09/11/2026",
+  "sessionName": "Pillar 9 - Retained clients and expansion",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the client success session with Martin and Fiona. Wrenfold Pell keeps 83% of its clients but almost all work is one-off projects. The team agreed a 'Workforce Partner' retainer at £6,500 a month for the top 10 clients, a client health score, six-monthly value reviews, a yearly NPS survey and a referral ask. Martin joining a housing sector board was rejected; the churn plan for two quiet clients is still open.",
+  "discussion": [
+    {
+      "topic": "Repeat business",
+      "keyPoints": "83% of clients buy again, and 9 of the top 10 clients are housing associations. Almost all of it is project work that starts and stops."
+    },
+    {
+      "topic": "Retainer idea",
+      "keyPoints": "Fiona proposed a 'Workforce Partner' retainer: a named principal, a quarterly workforce review and two days a month of support, at £6,500 a month for at least 12 months."
+    },
+    {
+      "topic": "Feedback",
+      "keyPoints": "The last NPS survey was in 2024 and scored +38. No survey has been run since."
+    },
+    {
+      "topic": "Quiet clients",
+      "keyPoints": "Two former top-10 clients have bought nothing in 14 months. Challenge raised by Martin: nobody owns them."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Onboarding and activation",
+      "recommendation": "Every new client gets a kick-off pack and a 30-day check-in from the principal.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Customer health scoring",
+      "recommendation": "Score every client quarterly on spend trend, sponsor strength and last contact.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Churn reduction",
+      "recommendation": "Fiona contacts the two quiet clients with a free half-day workforce review.",
+      "agreed": "Pending. Fiona to decide whether it is free"
+    },
+    {
+      "area": "Expansion (upsell and cross-sell)",
+      "recommendation": "Offer the Workforce Partner retainer at £6,500 a month (12-month minimum) to the top 10 clients.",
+      "agreed": "Yes. First three offers before Christmas"
+    },
+    {
+      "area": "Customer lifecycle management",
+      "recommendation": "Every programme ends with a proposal for the next stage or the retainer.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Value realisation",
+      "recommendation": "A six-monthly value review with each client, reporting agency spend and absence against the baseline.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Feedback loops and NPS",
+      "recommendation": "Run an NPS survey every year, with a target of +45.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Referral generation",
+      "recommendation": "Ask every client at the value review for one introduction to a peer.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Strategic networking",
+      "recommendation": "Martin joins the board of a housing sector body.",
+      "agreed": "No. Not enough time this year"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Draft the Workforce Partner retainer terms",
+      "owner": "Fiona Pell",
+      "due": "20/11/2026"
+    }
+  ],
+  "nextDate": "16/11/2026",
+  "nextFocus": "Pillar 10: revenue model, pricing and the FY29 plan.",
+  "nextPreparation": "Fiona to bring day rates, utilisation and project margins for FY26."
+}

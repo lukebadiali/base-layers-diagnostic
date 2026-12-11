@@ -1,0 +1,86 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "10",
+  "pillarField": "Pillar 10: Financial & Commercial Modelling",
+  "date": "16/11/2026",
+  "sessionName": "Pillar 10 - Origination economics and Fund III value creation",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the commercial modelling session with Charlotte and Priya. The origination engine will cost about £210,000 a year and Charlotte approved that budget for 2027. The team agreed Fund III headline terms, a cost-per-completion measure, three scenarios for proprietary share, the associate's bonus and Beaconfield's exit plan. Quarterly tracking of every bolt-on's deal model was rejected in favour of six-monthly reviews.",
+  "discussion": [
+    {
+      "topic": "Cost of the engine",
+      "keyPoints": "Origination associate about £70,000, agency £78,000 a year, Affinity £22,000 and founder dinners and events about £40,000: roughly £210,000 a year in total."
+    },
+    {
+      "topic": "The return",
+      "keyPoints": "Proprietary bolt-ons were bought 1.8x EBITDA cheaper on average. On a typical £3m EBITDA bolt-on that is about £5.4m less paid at entry, so one extra proprietary deal a year covers the engine many times over."
+    },
+    {
+      "topic": "Fund III",
+      "keyPoints": "Target £600m with first close in Q3 2027. Charlotte wants terms in line with Fund II. Challenge raised by Priya: two LPs have asked for a 100% transaction fee offset."
+    },
+    {
+      "topic": "Beaconfield exit",
+      "keyPoints": "Beaconfield is at £7.2m EBITDA. The plan is about £20m EBITDA by 2028 through 12 more bolt-ons, then a sale to a larger sponsor or a trade buyer."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Revenue model",
+      "recommendation": "Keep Fund III terms in line with Fund II: 2% management fee on commitments, 20% carried interest over an 8% hurdle.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Pricing and packaging",
+      "recommendation": "Offer LPs a 100% offset of transaction and monitoring fees against the management fee in Fund III.",
+      "agreed": "Pending. Placement agent to advise on market terms"
+    },
+    {
+      "area": "Unit economics",
+      "recommendation": "Track cost per proprietary completion, with a target below £90,000.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Margin and profitability",
+      "recommendation": "Fund the origination engine at about £210,000 a year from the management company.",
+      "agreed": "Yes. Approved by Charlotte for 2027"
+    },
+    {
+      "area": "Sales compensation",
+      "recommendation": "The origination associate's bonus (up to 30% of salary) is tied to first meetings and completed proprietary bolt-ons.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Forecasting and scenarios",
+      "recommendation": "Model three scenarios for the proprietary share of bolt-ons (25%, 40% and 55%) and their effect on Fund III gross returns.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Exit growth strategy",
+      "recommendation": "Grow Beaconfield from £7.2m to about £20m EBITDA by 2028 through 12 more bolt-ons, then sell to a larger sponsor or trade buyer.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Target realisation post deal",
+      "recommendation": "Track every bolt-on's deal-model targets against actual results each quarter for 24 months.",
+      "agreed": "No. Six-monthly reviews instead"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Build the three-scenario model",
+      "owner": "Priya Raman",
+      "due": "27/11/2026"
+    }
+  ],
+  "nextDate": "TBC",
+  "nextFocus": "Quarterly review of origination results once Affinity is live.",
+  "nextPreparation": "Weekly origination dashboard running in Affinity; first founder dinner results; Fund III placement agent's view on fee offset."
+}

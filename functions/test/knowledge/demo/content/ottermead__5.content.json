@@ -1,0 +1,92 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "5",
+  "pillarField": "Pillar 5: Pipeline Architecture & Conversion",
+  "date": "12/10/2026",
+  "sessionName": "Pillar 5 - Deal pipeline stages and conversion",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the pipeline session with Charlotte, Adrian and Priya. The team agreed six deal stages with exit criteria and conversion targets. Early outreach results changed one earlier decision: water hygiene testing is dropped as a target segment and replaced by lift and pressure-system inspection, replacing the Pillar 1 decision of 14 September. Quarterly completion forecasts to investment committee were deferred until the CRM is live.",
+  "discussion": [
+    {
+      "topic": "Pipeline today",
+      "keyPoints": "The tracker holds 63 'live' opportunities, but only 21 have had a meeting in the last 60 days. Priya thinks the real live pipeline is about 25 deals."
+    },
+    {
+      "topic": "Conversion since 2021",
+      "keyPoints": "290 first meetings led to 71 indicative offers, 38 heads of terms and 31 completions. Average time from first meeting to completion is 7.5 months."
+    },
+    {
+      "topic": "Early outreach results by segment",
+      "keyPoints": "In the first three weeks of outreach: 14 conversations in fire and life safety, 9 in security systems integration and only 2 in water hygiene testing. Most water hygiene firms are too small or already owned by rivals of Clearwell. Adrian reported that lift and pressure-system inspection businesses keep coming up, with 31 positive replies from 54 approaches."
+    },
+    {
+      "topic": "Views on the change",
+      "keyPoints": "Charlotte agreed to change the segment on the call. Challenge raised by Priya: Clearwell's CEO will want reassurance that Clearwell bolt-ons still happen; they will continue through Clearwell's own contacts."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Funnel design and exit criteria",
+      "recommendation": "Use six stages with written exit criteria: Identified, Engaged, First meeting, Indicative offer, Heads of terms, Completion.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Qualification consistency",
+      "recommendation": "A target must score 60 or more on the Pillar 3 lead score before it moves to First meeting.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Conversion rates",
+      "recommendation": "Set targets of 30% from first meeting to indicative offer, 55% from indicative offer to heads of terms and 85% from heads of terms to completion.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Sales velocity",
+      "recommendation": "Cut the time from first meeting to completion from 7.5 months to 5.5 months.",
+      "agreed": "Pending. Depends on the investment committee change from Pillar 4"
+    },
+    {
+      "area": "Pipeline health",
+      "recommendation": "Replace water hygiene testing with lift and pressure-system inspection as the third target segment, alongside fire and life safety and security systems integration. This replaces the Pillar 1 segment decision of 14 September; Clearwell bolt-ons continue through its own CEO.",
+      "agreed": "Yes. Charlotte approved on the call"
+    },
+    {
+      "area": "Deal leakage",
+      "recommendation": "Hold an exit interview with every founder lost after heads of terms.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Forecast accuracy",
+      "recommendation": "Give investment committee a quarterly completions forecast by platform.",
+      "agreed": "No. Not until the CRM data is reliable"
+    },
+    {
+      "area": "Bottlenecks",
+      "recommendation": "Cut investment committee paper preparation from three weeks to 10 working days with a standard template.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Re-cut the target list to add lift and pressure-system inspection companies",
+      "owner": "Priya Raman",
+      "due": "19/10/2026"
+    },
+    {
+      "action": "Brief the Clearwell CEO on the segment change",
+      "owner": "Charlotte Fenwick",
+      "due": "16/10/2026"
+    }
+  ],
+  "nextDate": "19/10/2026",
+  "nextFocus": "Pillar 6: choosing and setting up a deal CRM.",
+  "nextPreparation": "Priya to shortlist CRMs with prices; Adrian to list the fields partners actually use."
+}

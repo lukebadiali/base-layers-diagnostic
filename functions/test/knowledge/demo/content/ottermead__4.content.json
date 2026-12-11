@@ -1,0 +1,91 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "4",
+  "pillarField": "Pillar 4: Sales Execution & Enablement",
+  "date": "05/10/2026",
+  "sessionName": "Pillar 4 - Founder meetings, discovery and deal execution",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali ran the deal execution session with Adrian and Priya (Charlotte sent apologies). The team agreed a founder-first meeting method, a 12-question discovery guide, a standard indicative offer letter and monthly call coaching with CLEAR. A cap on earn-outs was not agreed, and the 10-day target to an indicative offer is waiting on an investment committee change.",
+  "discussion": [
+    {
+      "topic": "First meetings",
+      "keyPoints": "Adrian's notes showed partners spend around 40 minutes of a 60-minute first meeting presenting the fund. Founders want to talk about their business, their people and what happens to them."
+    },
+    {
+      "topic": "Gaps in discovery",
+      "keyPoints": "Nobody asks consistently about the founder's personal motivation, the number they need, or who runs the business after them. Priya said these gaps surface late and kill deals at heads of terms."
+    },
+    {
+      "topic": "Where deals are lost",
+      "keyPoints": "Ottermead lost 3 of its last 8 deals at heads of terms: one on price and two on earn-out structure, where founders preferred more cash up front."
+    },
+    {
+      "topic": "Speed",
+      "keyPoints": "Investment committee papers take about three weeks to prepare. Challenge raised by Adrian: rival consolidators issue indicative offers within two weeks of a first meeting."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Sales methodology",
+      "recommendation": "Adopt a founder-first meeting method: the founder talks for at least 70% of the first meeting and the fund deck is not shown.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Discovery and qualification",
+      "recommendation": "Use a 12-question founder discovery guide covering motivation, timing, personal financial goals, management succession, customer concentration and recurring revenue.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Pipeline stages and deal progression",
+      "recommendation": "Issue an indicative offer letter within 10 working days of a qualified second meeting.",
+      "agreed": "Pending. Needs a lighter investment committee process"
+    },
+    {
+      "area": "Objection handling and negotiation",
+      "recommendation": "Cap earn-outs at 20% of total consideration and offer 20% to 30% equity rollover instead.",
+      "agreed": "No. Investment committee wants flexibility up to 35%"
+    },
+    {
+      "area": "Call coaching (CLEAR)",
+      "recommendation": "Luke to review two recorded founder calls a month with Adrian and Priya using the CLEAR framework, through to January.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Pitch decks and presentations",
+      "recommendation": "Use the 8-page founder pack from Pillar 2 as the only material at first meetings.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Proposals and SOWs",
+      "recommendation": "Use one standard indicative offer letter: three pages, plain English, with the structure options set out side by side.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Collateral and case studies",
+      "recommendation": "Leave the two anonymised case studies with the founder after the second meeting.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Turn the discovery questions into a one-page guide",
+      "owner": "Luke Badiali",
+      "due": "09/10/2026"
+    },
+    {
+      "action": "Draft the standard indicative offer letter",
+      "owner": "Priya Raman",
+      "due": "16/10/2026"
+    }
+  ],
+  "nextDate": "12/10/2026 (moved from Tuesday 13 October)",
+  "nextFocus": "Pillar 5: deal stages, conversion rates and pipeline health.",
+  "nextPreparation": "Priya to export the full tracker with stage history."
+}

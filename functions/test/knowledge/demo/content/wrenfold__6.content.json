@@ -1,0 +1,86 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "6",
+  "pillarField": "Pillar 6: Revenue Operations & Systems",
+  "date": "19/10/2026",
+  "sessionName": "Pillar 6 - HubSpot and the operating rhythm",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Fiona Pell (Client Services Director and Co-founder)",
+    "Sam Kerrigan (Head of Marketing)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the systems session with Fiona and Sam. The team agreed to move to HubSpot Sales Hub Professional at £14,200 a year for 12 seats, live on 1 December, which settles the cost question from the Review. They also agreed data rules, automated follow-ups, a weekly revenue dashboard and SOPs. Integration with Xero is still open, and George's offer to rewrite the proposal template was declined.",
+  "discussion": [
+    {
+      "topic": "Capsule today",
+      "keyPoints": "Only about 30% of contact and deal fields are filled in. Sam keeps event and marketing lists in separate spreadsheets."
+    },
+    {
+      "topic": "HubSpot cost",
+      "keyPoints": "Fiona's quote: HubSpot Sales Hub Professional, 12 seats, £14,200 a year, plus Sam's existing Marketing Hub Starter."
+    },
+    {
+      "topic": "Finance link",
+      "keyPoints": "Invoices are raised in Xero by hand once a project is won. Challenge raised by Fiona: the finance manager is wary of a sync that writes into Xero."
+    },
+    {
+      "topic": "Account plans",
+      "keyPoints": "Delivery leads know the most about each client but never update anything in the CRM."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "CRM architecture",
+      "recommendation": "Move to HubSpot Sales Hub Professional, 12 seats, live on 1 December.",
+      "agreed": "Yes. £14,200 a year; settles the Review's cost question"
+    },
+    {
+      "area": "Data structure, hygiene and governance",
+      "recommendation": "Segment, frontline headcount, agency spend band and source are mandatory; Sam runs a monthly data check.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Sales automation and workflows",
+      "recommendation": "Automatic follow-up tasks after every roundtable and every Health Check read-out.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Reporting dashboards and KPIs",
+      "recommendation": "One weekly revenue dashboard: pipeline by stage and segment, FM share, Health Check conversion and forecast.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Tech stack and integration",
+      "recommendation": "Integrate HubSpot with Xero so won deals create draft invoices.",
+      "agreed": "Pending. Finance manager to review"
+    },
+    {
+      "area": "Process standardisation (SOPs)",
+      "recommendation": "SOPs for logging meetings within 48 hours and moving deals between stages.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Cross-functional alignment",
+      "recommendation": "Delivery leads update account plans in HubSpot monthly.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Pitch deck, information pack and proposal review",
+      "recommendation": "George rewrites the new proposal template.",
+      "agreed": "No. Fiona's team will finish it in-house"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Sign the HubSpot order",
+      "owner": "Fiona Pell",
+      "due": "30/10/2026"
+    }
+  ],
+  "nextDate": "26/10/2026",
+  "nextFocus": "Pillar 7: marketing and sales working as one.",
+  "nextPreparation": "Sam to bring results from the first London roundtable."
+}

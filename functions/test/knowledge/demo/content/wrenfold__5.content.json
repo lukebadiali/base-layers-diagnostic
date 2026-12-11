@@ -1,0 +1,86 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "5",
+  "pillarField": "Pillar 5: Pipeline Architecture & Conversion",
+  "date": "12/10/2026",
+  "sessionName": "Pillar 5 - Pipeline stages and conversion",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the pipeline session with Martin and Fiona. The pipeline is £2.9m (£1.1m weighted) and 61% housing. The team agreed five stages with exit criteria, a 60% Health Check to programme conversion target, 3x coverage and an FM pipeline goal of £600,000 by the end of March 2027. Stopping crowded framework bids was rejected and the shorter sales cycle target is still open.",
+  "discussion": [
+    {
+      "topic": "Pipeline today",
+      "keyPoints": "£2.9m total, £1.1m weighted, 61% of it housing. Stage names mean different things to different people."
+    },
+    {
+      "topic": "Health Check conversion",
+      "keyPoints": "Historically 58% of diagnostic projects turned into a full programme worth £90,000 to £180,000."
+    },
+    {
+      "topic": "Cycle time",
+      "keyPoints": "Direct deals take 94 days from first meeting to signature; framework deals take 160 days."
+    },
+    {
+      "topic": "Framework bids",
+      "keyPoints": "Some mini-competitions have 9 or 10 bidders. Challenge raised by Fiona: with housing at 68% of revenue, walking away from bids is too risky."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Funnel design and exit criteria",
+      "recommendation": "Five stages with written exit criteria: Qualified, Discovery done, Proposal sent, Verbal yes, Won.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Qualification consistency",
+      "recommendation": "No proposal is written until the six qualification fields from Pillar 4 are complete.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Conversion rates",
+      "recommendation": "Target 60% conversion from Workforce Health Check to full programme.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Sales velocity",
+      "recommendation": "Cut the direct sales cycle from 94 days to 75 days.",
+      "agreed": "Pending. Revisit once HubSpot gives clean data"
+    },
+    {
+      "area": "Pipeline health",
+      "recommendation": "Hold 3x coverage of the quarterly sales target, with £600,000 of FM pipeline by the end of March 2027.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Deal leakage",
+      "recommendation": "Stop bidding framework mini-competitions with more than six bidders.",
+      "agreed": "No. Too risky while housing is 68% of revenue"
+    },
+    {
+      "area": "Forecast accuracy",
+      "recommendation": "Monthly forecast by Fiona with a target accuracy of plus or minus 10%.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Bottlenecks",
+      "recommendation": "Fiona no longer signs off every proposal; principals sign off proposals under £40,000.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Write the stage exit criteria into one page",
+      "owner": "Luke Badiali",
+      "due": "16/10/2026"
+    }
+  ],
+  "nextDate": "19/10/2026 (George to lead)",
+  "nextFocus": "Pillar 6: HubSpot, data and the operating rhythm.",
+  "nextPreparation": "Fiona to get a HubSpot quote for 12 seats."
+}

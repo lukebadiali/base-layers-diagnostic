@@ -1,0 +1,86 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "9",
+  "pillarField": "Pillar 9: Customer Success, Retention & Expansion",
+  "date": "09/11/2026",
+  "sessionName": "Pillar 9 - Founder and LP relationships after the deal",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the session on relationships after the deal with Charlotte and Priya. The founder survey returned an NPS of +41, with integration and earn-out reporting as the main complaints. The team agreed a 100-day integration plan, a monthly earn-out tracker, an annual founder survey, a referral ask and focused work on two at-risk LPs. A founders' forum was rejected for now and LP health scoring is still open.",
+  "discussion": [
+    {
+      "topic": "Founder survey",
+      "keyPoints": "23 of 31 bolt-on founders responded. NPS was +41. The two main complaints were finance-system integration in the first 90 days and unclear earn-out reporting. Three bolt-ons have already come from introductions by founders who sold."
+    },
+    {
+      "topic": "Fund II LPs",
+      "keyPoints": "Fund II has 18 LPs. Charlotte expects 11 to re-up in Fund III; 2 are at risk because of slow quarterly reporting."
+    },
+    {
+      "topic": "Co-investment",
+      "keyPoints": "Six Fund II LPs have asked for co-investment rights on the next platform."
+    },
+    {
+      "topic": "Views",
+      "keyPoints": "Priya's view: the earn-out complaints are fixable with a simple monthly report. Charlotte's concern: LP relationship work is all on her."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Onboarding and activation",
+      "recommendation": "Every bolt-on gets a 100-day integration plan and a named Beaconfield or Clearwell 'buddy' for its founder.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Customer health scoring",
+      "recommendation": "Score each LP red, amber or green on re-up likelihood every quarter.",
+      "agreed": "Pending. Charlotte to decide who maintains it"
+    },
+    {
+      "area": "Churn reduction",
+      "recommendation": "Charlotte holds quarterly calls with the two at-risk LPs and quarterly reports go out within 45 days of quarter end.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Expansion (upsell and cross-sell)",
+      "recommendation": "Offer co-investment on the next platform to the six LPs who asked.",
+      "agreed": "Yes. Subject to LPAC consent"
+    },
+    {
+      "area": "Value realisation",
+      "recommendation": "Send each bolt-on founder a monthly earn-out tracker showing progress against targets.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Feedback loops and NPS",
+      "recommendation": "Repeat the founder survey every 12 months, with a target NPS of +50.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Referral generation",
+      "recommendation": "Ask every founder at their 12-month review for two introductions to other owners.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Strategic networking",
+      "recommendation": "Launch an annual Ottermead founders' forum for every founder who has sold to the firm.",
+      "agreed": "No. Too early; revisit after Fund III first close"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Design the monthly earn-out tracker",
+      "owner": "Priya Raman",
+      "due": "20/11/2026"
+    }
+  ],
+  "nextDate": "16/11/2026 (Luke to lead)",
+  "nextFocus": "Pillar 10: the economics of the origination engine and the Fund III plan.",
+  "nextPreparation": "Priya to bring the Fund II returns model and the 2027 origination budget."
+}

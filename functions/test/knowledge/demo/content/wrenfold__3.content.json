@@ -1,0 +1,86 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "3",
+  "pillarField": "Pillar 3: Demand Generation & Behavioural Drivers",
+  "date": "28/09/2026",
+  "sessionName": "Pillar 3 - Demand programme for FM",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Sam Kerrigan (Head of Marketing)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the demand generation session with Martin and Sam. Sam sized the FM universe at 260 firms, with 140 priority accounts. The team agreed a quarterly 'Frontline Workforce Index', personalised benchmarks for 20 top accounts, breakfast roundtables in place of trade show stands, and the signals to watch. Paid LinkedIn advertising was rejected for now and principal-led outbound depends on the sales training decision.",
+  "discussion": [
+    {
+      "topic": "FM universe",
+      "keyPoints": "Sam found 260 UK FM and support services firms that fit the profile, and 140 priority accounts with more than 1,000 frontline staff. Wrenfold Pell has a contact at 23 of them."
+    },
+    {
+      "topic": "Where work comes from today",
+      "keyPoints": "70% of new work comes through frameworks. Martin's LinkedIn has 4,100 followers but he posts about once a month."
+    },
+    {
+      "topic": "Budget",
+      "keyPoints": "Sam has £45,000 for the year. Two FM trade show stands would cost about £28,000 of it. Martin's view: stands produce badge scans, not COO conversations."
+    },
+    {
+      "topic": "Data as content",
+      "keyPoints": "Wrenfold Pell holds anonymised agency, absence and turnover data from 60+ client sites. Sam sees this as content no competitor can copy."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Outbound prospecting",
+      "recommendation": "Work the 140 priority accounts with three contacts each (COO, Chief People Officer, CFO); each principal consultant makes 10 calls a week.",
+      "agreed": "Pending. Depends on whether principals are trained to sell"
+    },
+    {
+      "area": "Inbound demand and thought leadership",
+      "recommendation": "Publish a quarterly 'Frontline Workforce Index' from anonymised client data, first edition in January 2027.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "ABM and ABS",
+      "recommendation": "Send the top 20 accounts a personalised agency spend benchmark against their sector.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Buying intent signals",
+      "recommendation": "Watch for contract re-tenders, published agency spend, profit warnings, new COO appointments and job adverts for workforce planners.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Event and community demand",
+      "recommendation": "Host two breakfast roundtables a quarter (Leeds and London) for FM COOs instead of taking trade show stands.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Lead qualification and scoring",
+      "recommendation": "Score leads on frontline headcount, agency spend, contract renewal timing and contact seniority; only scores of 70 or more go to a principal.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Multi-channel sequencing",
+      "recommendation": "Add paid LinkedIn ads at £3,000 a month behind the outbound sequence.",
+      "agreed": "No. Organic and outbound first; revisit in Q2 2027"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Book the first London roundtable",
+      "owner": "Sam Kerrigan",
+      "due": "15/10/2026"
+    },
+    {
+      "action": "Build the top-20 benchmark template",
+      "owner": "George Berrington",
+      "due": "09/10/2026"
+    }
+  ],
+  "nextDate": "05/10/2026",
+  "nextFocus": "Pillar 4: selling outside the frameworks.",
+  "nextPreparation": "Fiona to bring three recent proposals; Martin to bring notes from two recent discovery calls."
+}

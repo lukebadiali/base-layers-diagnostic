@@ -126,12 +126,21 @@ export function tokens(s: string): string[] {
     .filter(Boolean);
 }
 
-/** The name without trailing suffix noise; the full name if that would leave nothing. */
+/**
+ * Labels put in front of an org's name to mark it ("DEMO - Ottermead Capital
+ * Partners"), never said when asking about it. Live check, 11 Dec 2026: with
+ * the label in place "Ottermead" matched nothing.
+ */
+const PREFIX_NOISE = new Set(["demo", "test", "testing", "sandbox", "example", "pilot", "trial", "dummy"]);
+
+/** The name without leading labels or trailing suffix noise; the full name if that would leave nothing. */
 export function coreTokens(name: string): string[] {
   const t = tokens(name);
+  let start = 0;
+  while (start < t.length - 1 && PREFIX_NOISE.has(t[start])) start++;
   let end = t.length;
-  while (end > 1 && SUFFIX_NOISE.has(t[end - 1])) end--;
-  return t.slice(0, end);
+  while (end > start + 1 && SUFFIX_NOISE.has(t[end - 1])) end--;
+  return t.slice(start, end);
 }
 
 /** Whether the question asks about BeDeveloped's internal workspace. */

@@ -3,7 +3,11 @@
 // Who sees the agent surfaces: the Agent chat page (admins, flag on) and the
 // dashboard "Ask about your sessions" box (staff preview vs real clients).
 import { describe, it, expect } from "vitest";
-import { agentPageVisible, knowledgeWidgetVisible } from "../../src/auth/knowledge-gate.js";
+import {
+  agentPageVisible,
+  agentWidgetMode,
+  knowledgeWidgetVisible,
+} from "../../src/auth/knowledge-gate.js";
 
 describe("agentPageVisible", () => {
   it.each([
@@ -32,5 +36,24 @@ describe("knowledgeWidgetVisible", () => {
     [false, true, "1", "1", false], // internal view never shows it
   ])("clientView=%s staff=%s admin=%s client=%s -> %s", (clientView, staff, a, c, shown) => {
     expect(knowledgeWidgetVisible({ clientView, staff, adminFlag: a, clientFlag: c })).toBe(shown);
+  });
+});
+
+describe("agentWidgetMode", () => {
+  it.each([
+    // role, adminFlag, clientFlag, mode
+    ["admin", "1", "0", "staff"],
+    ["admin", "0", "0", null],
+    ["admin", undefined, "1", null], // admins never get client mode
+    ["internal", "1", "1", null], // staff other than admin: no widget yet
+    ["client", "1", "0", null], // real client before release (CI as it is)
+    ["client", "0", "1", "client"], // client release
+    ["client", "1", "1", "client"],
+  ])("role=%s admin=%s client=%s -> %s", (role, a, c, mode) => {
+    expect(agentWidgetMode({ user: { role }, adminFlag: a, clientFlag: c })).toBe(mode);
+  });
+
+  it("is off with no user", () => {
+    expect(agentWidgetMode({ user: null, adminFlag: "1", clientFlag: "1" })).toBeNull();
   });
 });

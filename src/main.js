@@ -97,7 +97,7 @@ import { setRoute as routerSetRoute, renderRoute as routerRenderRoute } from "./
 // BeDeveloped staff" (admin OR internal). isStaff is the right predicate
 // at almost every site; see src/auth/role-predicates.js for the contract.
 import { isStaff, mfaEnrolmentRequiredForRole } from "./auth/role-predicates.js";
-import { knowledgeWidgetVisible } from "./auth/knowledge-gate.js";
+import { agentWidgetMode, knowledgeWidgetVisible } from "./auth/knowledge-gate.js";
 // Client-side 30-day session-age cap. Firebase's default persistence keeps
 // returning users signed in indefinitely; isSessionExpired gates the boot path
 // so a user whose last interactive sign-in is older than 30 days is bounced
@@ -997,6 +997,8 @@ import {
 
     const user = currentUser();
     ensureActivitySubscriptions(user);
+    // Floating agent widget: hidden until the app shell is up (shown below).
+    syncAgentWidget(user, null, false);
     document.body.classList.toggle("client-view", !!(user && user.role === "client"));
     if (!user) {
       // Cold-load flash guard: on first paint Firebase hasn't yet reported the
@@ -1096,6 +1098,7 @@ import {
 
     // footer
     app.appendChild(renderFooter(user, org));
+    syncAgentWidget(user, org, true);
   }
 
   // Phase 4 Wave 5 (D-02): renderRoute delegates to src/router.js's
@@ -1596,7 +1599,13 @@ import {
         staff: isStaff(user),
         adminFlag: import.meta.env.VITE_KNOWLEDGE_ADMIN,
         clientFlag: import.meta.env.VITE_KNOWLEDGE_CLIENT,
-      })
+      }) &&
+      // A real client with the floating widget (client release) gets that instead.
+      agentWidgetMode({
+        user,
+        adminFlag: import.meta.env.VITE_KNOWLEDGE_ADMIN,
+        clientFlag: import.meta.env.VITE_KNOWLEDGE_CLIENT,
+      }) !== "client"
     ) {
       const slot = h("div");
       frag.appendChild(slot);
@@ -2998,6 +3007,65 @@ import {
       chat.restoreFocus();
     });
     return frag;
+  }
+
+  /** Floating agent widget, mounted once on document.body (see agentWidgetMode). */
+  let agentWidgetPromise = null;
+  /** The latest state for the widget: only the last of a render's updates is applied. */
+  let agentWidgetNext = null;
+
+  // Floating agent widget (src/views/agent-widget.js): admins in
+  // VITE_KNOWLEDGE_ADMIN=1 builds, and real clients once VITE_KNOWLEDGE_CLIENT=1.
+  // Mounted once on document.body, outside #app, so render() never rebuilds
+  // it; hidden on the Agent tab. The inline flag test lets Vite drop the
+  // widget and its chunks from builds with neither flag.
+  function syncAgentWidget(user, org, shell) {
+    if (
+      import.meta.env.VITE_KNOWLEDGE_ADMIN !== "1" &&
+      import.meta.env.VITE_KNOWLEDGE_CLIENT !== "1"
+    )
+      return;
+    const mode = agentWidgetMode({
+      user,
+      adminFlag: import.meta.env.VITE_KNOWLEDGE_ADMIN,
+      clientFlag: import.meta.env.VITE_KNOWLEDGE_CLIENT,
+    });
+    if (!mode && !agentWidgetPromise) return;
+    agentWidgetPromise ??= import("./views/agent-widget.js").then((view) => {
+      const w = view.createAgentWidget({
+        loadPanel: (m, ctx) =>
+          Promise.all([
+            import("./views/agent-widget-panel.js"),
+            import("./cloud/knowledge.js"),
+          ]).then(([panel, cloud]) =>
+            panel.createWidgetPanel({
+              mode: m,
+              ask: cloud.knowledgeAsk,
+              onClose: ctx.close,
+              onOpenFullPage: () => {
+                w.close({ focusLauncher: false });
+                setRoute("knowledge");
+              },
+              orgs: ctx.state.orgs,
+              activeOrgId: ctx.state.activeOrgId,
+              orgName: ctx.state.orgName,
+            }),
+          ),
+      });
+      document.body.appendChild(w);
+      return w;
+    });
+    const next = {
+      mode,
+      hidden: !shell || state.route === "knowledge",
+      orgs: mode === "staff" ? loadOrgMetas() : [],
+      activeOrgId: state.orgId,
+      orgName: org ? org.name : "",
+    };
+    agentWidgetNext = next;
+    void agentWidgetPromise.then((w) => {
+      if (agentWidgetNext === next) w.update(next);
+    });
   }
 
   /** Client-facing "Ask about your sessions" boxes, one per org (see knowledgeWidgetVisible). */

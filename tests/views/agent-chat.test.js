@@ -10,6 +10,7 @@ import {
   STARTERS_ALL,
   STARTERS_CLIENT,
 } from "../../src/views/agent-chat.js";
+import { createAgentStore } from "../../src/views/agent-store.js";
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -33,7 +34,8 @@ const reply = (answer, over = {}) => ({
 /** @param {Record<string, any>} [over] */
 function setup(over = {}) {
   const ask = over.ask ?? vi.fn(async () => reply("- Target cold-chain firms\n- Price per site"));
-  const el = createAgentChat({ orgs: ORGS, activeOrgId: "org-nw", ask, ...over });
+  const store = over.store ?? createAgentStore();
+  const el = createAgentChat({ orgs: ORGS, activeOrgId: "org-nw", ask, store, ...over });
   document.body.replaceChildren(el);
   const input = /** @type {HTMLTextAreaElement} */ (el.querySelector("textarea"));
   const askBtn = /** @type {HTMLButtonElement} */ (el.querySelector(".agent-ask"));
@@ -46,10 +48,11 @@ function setup(over = {}) {
   };
   const say = async (/** @type {string} */ q) => {
     input.value = q;
+    input.dispatchEvent(new Event("input"));
     askBtn.click();
     await flush();
   };
-  return { el, ask, input, askBtn, client, pillar, clear, pick, say };
+  return { el, ask, store, input, askBtn, client, pillar, clear, pick, say };
 }
 
 describe("agent chat page", () => {
@@ -77,13 +80,22 @@ describe("agent chat page", () => {
       "Who is our ideal customer?",
     );
     const agent = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
-    expect([...agent.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+    expect([...agent.querySelectorAll(".agent-answer li")].map((li) => li.textContent)).toEqual([
       "Target cold-chain firms",
       "Price per site",
     ]);
-    expect(agent.querySelector(".knowledge-sources")?.textContent).toBe(
-      "Drew on: Pillar 1 · ICP refresh · 2026-11-11",
-    );
+    // Sources: collapsed to a "Sources (n)" pill, opening to chips.
+    const toggle = /** @type {HTMLButtonElement} */ (agent.querySelector(".agent-sources-toggle"));
+    expect(toggle.textContent).toBe("Sources (1)");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const list = /** @type {HTMLElement} */ (agent.querySelector(".agent-sources-list"));
+    expect(list.hidden).toBe(true);
+    toggle.click();
+    expect(list.hidden).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect([...list.querySelectorAll(".agent-source-chip")].map((c) => c.textContent)).toEqual([
+      "Pillar 1 · ICP refresh · 2026-11-11",
+    ]);
   });
 
   it("All clients sends scope all with no orgId, no pillar, and names clients in sources", async () => {
@@ -103,8 +115,8 @@ describe("agent chat page", () => {
       question: "Who do our clients target?",
       format: "bullets",
     });
-    expect(el.querySelector(".knowledge-sources")?.textContent).toBe(
-      "Drew on: Northwind Analytics · Pillar 1 · ICP · d1",
+    expect(el.querySelector(".agent-source-chip")?.textContent).toBe(
+      "Northwind Analytics · Pillar 1 · ICP · d1",
     );
   });
 
@@ -127,13 +139,14 @@ describe("agent chat page", () => {
     const { el, say } = setup({ ask });
     await say("TikTok?");
     const agent = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
-    expect(agent.querySelector("li")).toBeNull();
+    expect(agent.querySelector(".agent-answer li")).toBeNull();
     expect(agent.querySelector(".knowledge-answer-text")?.textContent).toBe(
       "- That hasn't been covered yet.",
     );
-    expect(agent.querySelector(".knowledge-sources")?.textContent).toMatch(
+    expect(agent.querySelector(".agent-not-covered")?.textContent).toMatch(
       /Not covered by this client's delivered material/,
     );
+    expect(agent.querySelector(".agent-sources-toggle")).toBeNull();
   });
 
   it("renders answers as text, never HTML", async () => {
@@ -237,7 +250,7 @@ describe("agent chat page", () => {
       /couldn't answer/,
     );
     expect(el.textContent).toContain("First answer");
-    expect(askBtn.disabled).toBe(false);
+    expect(askBtn.classList.contains("is-loading")).toBe(false);
     await say("third");
     // The failed turn is not sent as history.
     expect(/** @type {*} */ (ask.mock.calls[2][0]).history).toEqual([
@@ -251,11 +264,16 @@ describe("agent chat page", () => {
     const ask = vi.fn(() => new Promise((r) => (finish = r)));
     const { el, askBtn, input, pick } = setup({ ask });
     input.value = "slow one";
+    input.dispatchEvent(new Event("input"));
     askBtn.click();
     await flush();
     expect(askBtn.disabled).toBe(true);
-    expect(askBtn.textContent).toBe("Thinking…");
+    expect(askBtn.getAttribute("aria-label")).toBe("Thinking…");
+    expect(el.querySelector(".agent-typing")).toBeTruthy();
     pick("org-bf");
+    expect(askBtn.getAttribute("aria-label")).toBe("Send");
+    input.value = "other";
+    input.dispatchEvent(new Event("input"));
     expect(askBtn.disabled).toBe(false);
     finish(reply("Late answer"));
     await flush();
@@ -317,7 +335,7 @@ describe("agent chat: format, internal workspace and help (scope gaps)", () => {
     const { el, say } = setup({ ask });
     await say("Who?");
     const agent = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
-    expect(agent.querySelector("li")).toBeNull();
+    expect(agent.querySelector(".agent-answer li")).toBeNull();
     expect(agent.querySelector(".knowledge-answer-text")?.textContent).toMatch(/Cold-chain/);
   });
 

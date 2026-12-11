@@ -13,15 +13,16 @@ import { HttpsError } from "firebase-functions/v2/https";
 import type { Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { validateInput } from "../util/zod-helpers.js";
-import type { Answerer } from "./answer";
+import type { Answerer, Turn } from "./answer";
 import { askAcrossClients, askKnowledge, type AskResult } from "./ask";
 import type { Describer } from "./describer";
 import type { Embedder } from "./embedder";
 import { FormError } from "./form";
 import { ingestSessionForm, type IngestResult } from "./ingest";
-import { finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
+import { ALL_CLIENTS_ORG, finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
 import { orgCoverage, setOrgKnowledgeStatus, type OrgCoverage } from "./store";
 import type { PillarKey } from "./types";
+import { daysBetween, loadUsageReport, MAX_RANGE_DAYS, type UsageReport } from "./usage";
 
 export interface Caller {
   uid: string;
@@ -153,9 +154,24 @@ export async function handleIngest(
 
 // ── Ask ───────────────────────────────────────────────────────────────────
 
+/** Turns kept per conversation; the page sends the latest ones, oldest first. */
+export const MAX_HISTORY_TURNS = 6;
+const HistoryTurn = z.object({
+  question: z.string().trim().min(1).max(500),
+  answer: z.string().max(2000),
+});
+
 const AskInput = z.object({
   orgId: z.string().min(1).max(128).optional(),
   question: z.string().trim().min(1).max(500),
+  /**
+   * Earlier turns of this conversation, oldest first. User-supplied text: it
+   * only helps resolve what a follow-up means (rewrite + prompt context). It
+   * never selects an org, never adds material and bypasses none of the checks
+   * below: a client's orgId still comes from the token, retrieval is still
+   * filtered by orgId, and clients still get no sources.
+   */
+  history: z.array(HistoryTurn).max(MAX_HISTORY_TURNS).optional(),
   pillar: z.enum(PILLARS).optional(),
   format: z.enum(["bullets", "short"]).optional(),
   /** "all": BeDeveloped staff only, one question across every client. */
@@ -163,7 +179,7 @@ const AskInput = z.object({
 });
 
 /** Logged orgId for staff questions across every client. Never a real org id. */
-export const ALL_CLIENTS = "*all-clients*";
+export const ALL_CLIENTS = ALL_CLIENTS_ORG;
 
 export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: unknown): Promise<AskResult> {
   if (!caller?.uid) throw new HttpsError("unauthenticated", "Sign in required");
@@ -175,7 +191,7 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
     if (input.orgId || input.pillar) {
       throw new HttpsError("invalid-argument", "An all-clients question takes no orgId or pillar");
     }
-    return askAll(deps, caller, input.question, input.format);
+    return askAll(deps, caller, input.question, input.format, input.history ?? []);
   }
 
   let orgId: string;
@@ -194,7 +210,8 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
   const clientName = await clientNameFor(deps.db, orgId);
   const started = Date.now();
   const pillar = (input.pillar ?? null) as PillarKey | null;
-  const base = { orgId, uid: caller.uid, role: caller.role, question: input.question, pillar };
+  const history = input.history ?? [];
+  const base = { orgId, uid: caller.uid, role: caller.role, question: input.question, pillar, turns: history.length };
   try {
     const result = await askKnowledge(deps, {
       orgId,
@@ -203,16 +220,18 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
       pillar: pillar ?? undefined,
       format: input.format,
       includeSources: staff,
+      history,
     });
     await logQuery(deps.db, {
       ...base,
+      ...rewriteLog(result),
       answered: result.answered,
       hitCount: result.hitCount,
       model: result.model,
       provider: result.provider,
       latencyMs: Date.now() - started,
     });
-    return result;
+    return reply(result);
   } catch (err) {
     await logQuery(deps.db, {
       ...base,
@@ -227,25 +246,39 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
   }
 }
 
+/** Logged only when a follow-up was rewritten (Firestore rejects undefined fields). */
+function rewriteLog(result: AskResult): { standaloneQuestion?: string } {
+  return result.standaloneQuestion ? { standaloneQuestion: result.standaloneQuestion } : {};
+}
+
+/** The reply keeps its existing shape: the rewritten question is for the log only. */
+function reply(result: AskResult): AskResult {
+  const rest = { ...result };
+  delete rest.standaloneQuestion;
+  return rest;
+}
+
 async function askAll(
   deps: HandlerDeps,
   caller: Caller,
   question: string,
   format: "bullets" | "short" | undefined,
+  history: Turn[],
 ): Promise<AskResult> {
   const started = Date.now();
-  const base = { orgId: ALL_CLIENTS, uid: caller.uid, role: caller.role, question, pillar: null };
+  const base = { orgId: ALL_CLIENTS, uid: caller.uid, role: caller.role, question, pillar: null, turns: history.length };
   try {
-    const result = await askAcrossClients(deps, { question, format });
+    const result = await askAcrossClients(deps, { question, format, history });
     await logQuery(deps.db, {
       ...base,
+      ...rewriteLog(result),
       answered: result.answered,
       hitCount: result.hitCount,
       model: result.model,
       provider: result.provider,
       latencyMs: Date.now() - started,
     });
-    return result;
+    return reply(result);
   } catch (err) {
     await logQuery(deps.db, {
       ...base,
@@ -308,4 +341,33 @@ export async function handleCoverage(
   requireStaff(caller);
   const input = validateInput(CoverageInput, data ?? {});
   return orgCoverage(deps.db, input.orgId);
+}
+
+// ── Usage report ──────────────────────────────────────────────────────────
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD");
+const UsageInput = z.object({ from: isoDay, to: isoDay });
+
+/**
+ * Usage report over [from, to] (whole days, inclusive, UTC). Staff only: it
+ * shows every client's questions. The page offers the last 30 days by default.
+ */
+export async function handleUsageReport(
+  deps: Pick<HandlerDeps, "db" | "now">,
+  caller: Caller | null,
+  data: unknown,
+): Promise<UsageReport> {
+  requireStaff(caller);
+  const input = validateInput(UsageInput, data ?? {});
+  const valid = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+  if (!valid(input.from) || !valid(input.to)) throw new HttpsError("invalid-argument", "Not a real date");
+  const days = daysBetween(input.from, input.to);
+  if (days < 1) throw new HttpsError("invalid-argument", "The start date must be on or before the end date");
+  if (days > MAX_RANGE_DAYS) throw new HttpsError("invalid-argument", `A report covers at most ${MAX_RANGE_DAYS} days`);
+  return loadUsageReport(deps.db, {
+    from: input.from,
+    to: input.to,
+    clientAccess: await readClientAccess(deps.db),
+    now: deps.now?.() ?? new Date(),
+  });
 }

@@ -12,6 +12,8 @@ import type { PillarKey } from "./types";
 
 export const UPLOADS_COLLECTION = "knowledgeUploads";
 export const QUERIES_COLLECTION = "knowledgeQueries";
+/** Logged orgId for staff questions across every client. Never a real org id. */
+export const ALL_CLIENTS_ORG = "*all-clients*";
 
 export type UploadStatus = "processing" | "succeeded" | "failed";
 
@@ -75,6 +77,10 @@ export interface QueryLogEntry {
   provider: string;
   latencyMs: number;
   error?: string;
+  /** Earlier turns sent with the question (0 for a first question). */
+  turns?: number;
+  /** The rewritten question retrieval ran on; only when it differs from the question as typed. */
+  standaloneQuestion?: string;
 }
 
 export async function logQuery(db: Firestore, entry: QueryLogEntry): Promise<void> {

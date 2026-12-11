@@ -96,6 +96,59 @@ export function bulletItems(answer) {
   return lines.map((l) => l.replace(/^[-•*]\s+/, ""));
 }
 
+/**
+ * One "Drew on" source: "Pillar 1 · ICP refresh · 2026-11-11", prefixed with
+ * the client's name in the all-clients mode.
+ * @param {import("../cloud/knowledge.js").AskSource} s
+ * @returns {string}
+ */
+export function sourceLabel(s) {
+  return (
+    (s.clientName ? `${s.clientName} · ` : "") +
+    `${pillarLabel(s.pillar)} · ${s.sessionName || "session"} · ${s.sessionDate}`
+  );
+}
+
+/**
+ * An agent answer as nodes, for staff: bullets when the answer is all bullets,
+ * plain text otherwise (always as text, never HTML); then either the
+ * "Not covered" marker or the sessions it drew on. Clients never see sources.
+ * Shared by the Admin panel's test question and the Agent chat page.
+ * @param {Pick<AskResult, "answer" | "answered" | "sources">} r
+ * @param {"client" | "all"} scope
+ * @param {typeof defaultH} [h]
+ * @returns {HTMLElement[]}
+ */
+export function answerNodes(r, scope, h = defaultH) {
+  const items = r.answered ? bulletItems(r.answer) : null;
+  /** @type {HTMLElement[]} */
+  const out = [
+    items
+      ? h(
+          "ul",
+          { class: "knowledge-answer-text" },
+          items.map((t) => h("li", {}, t)),
+        )
+      : h("div", { class: "knowledge-answer-text" }, r.answer),
+  ];
+  if (!r.answered) {
+    out.push(
+      h(
+        "div",
+        { class: "knowledge-sources knowledge-not-covered" },
+        scope === "all"
+          ? "Not covered by any client's delivered material. Logged as unanswered."
+          : "Not covered by this client's delivered material. Logged as unanswered.",
+      ),
+    );
+  } else if (r.sources?.length) {
+    out.push(
+      h("div", { class: "knowledge-sources" }, "Drew on: " + r.sources.map(sourceLabel).join("; ")),
+    );
+  }
+  return out;
+}
+
 const STATE_BADGE = {
   live: "green",
   archived: "",
@@ -734,41 +787,7 @@ export function createKnowledgeAdminPanel(deps) {
 
   /** @param {AskResult & { scope?: "client" | "all" }} r */
   function renderAnswer(r) {
-    const items = bulletItems(r.answer);
-    const body = items
-      ? h(
-          "ul",
-          { class: "knowledge-answer-text" },
-          items.map((t) => h("li", {}, t)),
-        )
-      : h("div", { class: "knowledge-answer-text" }, r.answer);
-    answerBox.replaceChildren(body);
-    if (!r.answered) {
-      answerBox.appendChild(
-        h(
-          "div",
-          { class: "knowledge-sources" },
-          r.scope === "all"
-            ? "Not covered by any client's delivered material. Logged as unanswered."
-            : "Not covered by this client's delivered material. Logged as unanswered.",
-        ),
-      );
-    } else if (r.sources?.length) {
-      answerBox.appendChild(
-        h(
-          "div",
-          { class: "knowledge-sources" },
-          "Drew on: " +
-            r.sources
-              .map(
-                (s) =>
-                  (s.clientName ? `${s.clientName}: ` : "") +
-                  `${pillarLabel(s.pillar)}, ${s.sessionName || "session"} (${s.sessionDate})`,
-              )
-              .join("; "),
-        ),
-      );
-    }
+    answerBox.replaceChildren(...answerNodes(r, r.scope ?? "client", h));
   }
 
   async function runAsk() {

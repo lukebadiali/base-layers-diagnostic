@@ -218,12 +218,15 @@ jobs:
           VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || 'ci-build-verification-placeholder' }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_GIT_SHA: ${{ github.sha }}
-          # Client Knowledge Agent staff panel on the Admin page (staff only;
-          # clients are refused server-side until knowledgeConfig/access is set).
+          # Client Knowledge Agent: Agent chat page (admins) and staff panel on
+          # the Admin page (clients are refused server-side until
+          # knowledgeConfig/access is set).
           VITE_KNOWLEDGE_ADMIN: "1"
-          # Client-facing "Ask about your sessions" box (client view only;
-          # clients are refused server-side until knowledgeConfig/access is set).
-          VITE_KNOWLEDGE_CLIENT: "1"
+          # Client-facing "Ask about your sessions" box for real clients. Held
+          # off until approval (staff previewing the client view still see it
+          # via VITE_KNOWLEDGE_ADMIN). Client release = set this to "1" AND
+          # write knowledgeConfig/access {clientAccess:true}.
+          VITE_KNOWLEDGE_CLIENT: "0"
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           GITHUB_SHA: ${{ github.sha }}
         run: npm run build
@@ -261,12 +264,15 @@ jobs:
           VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || 'ci-build-verification-placeholder' }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_GIT_SHA: ${{ github.sha }}
-          # Client Knowledge Agent staff panel on the Admin page (staff only;
-          # clients are refused server-side until knowledgeConfig/access is set).
+          # Client Knowledge Agent: Agent chat page (admins) and staff panel on
+          # the Admin page (clients are refused server-side until
+          # knowledgeConfig/access is set).
           VITE_KNOWLEDGE_ADMIN: "1"
-          # Client-facing "Ask about your sessions" box (client view only;
-          # clients are refused server-side until knowledgeConfig/access is set).
-          VITE_KNOWLEDGE_CLIENT: "1"
+          # Client-facing "Ask about your sessions" box for real clients. Held
+          # off until approval (staff previewing the client view still see it
+          # via VITE_KNOWLEDGE_ADMIN). Client release = set this to "1" AND
+          # write knowledgeConfig/access {clientAccess:true}.
+          VITE_KNOWLEDGE_CLIENT: "0"
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           GITHUB_SHA: ${{ github.sha }}
         run: npm run build
@@ -388,12 +394,15 @@ jobs:
           VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || 'ci-build-verification-placeholder' }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_GIT_SHA: ${{ github.sha }}
-          # Client Knowledge Agent staff panel on the Admin page (staff only;
-          # clients are refused server-side until knowledgeConfig/access is set).
+          # Client Knowledge Agent: Agent chat page (admins) and staff panel on
+          # the Admin page (clients are refused server-side until
+          # knowledgeConfig/access is set).
           VITE_KNOWLEDGE_ADMIN: "1"
-          # Client-facing "Ask about your sessions" box (client view only;
-          # clients are refused server-side until knowledgeConfig/access is set).
-          VITE_KNOWLEDGE_CLIENT: "1"
+          # Client-facing "Ask about your sessions" box for real clients. Held
+          # off until approval (staff previewing the client view still see it
+          # via VITE_KNOWLEDGE_ADMIN). Client release = set this to "1" AND
+          # write knowledgeConfig/access {clientAccess:true}.
+          VITE_KNOWLEDGE_CLIENT: "0"
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           GITHUB_SHA: ${{ github.sha }}
         run: npm run build

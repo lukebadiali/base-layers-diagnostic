@@ -21,6 +21,7 @@
 // Wave 3 ships the consumer; Wave 5 (06-05) lands the producer alongside the
 // AUTH-14 deletion / firebase-ready bridge retirement.
 
+import { agentPageVisible } from "./auth/knowledge-gate.js";
 import { state } from "./state.js";
 
 /**
@@ -55,6 +56,7 @@ export function setRoute(route, deps) {
  *   renderRoadmap: (user: *, org: *) => HTMLElement,
  *   renderFunnel: (user: *, org: *) => HTMLElement,
  *   renderAdmin: (user: *) => HTMLElement,
+ *   renderAgent?: (user: *) => HTMLElement,
  *   renderSignIn?: () => HTMLElement,
  *   renderEmailVerificationLanding?: () => HTMLElement,
  *   renderFirstRun?: () => HTMLElement,
@@ -124,7 +126,7 @@ export function renderRoute(main, user, org, deps) {
   //   }
 
   // Existing route ladder unchanged from here.
-  const isClient = deps.isClientView(user);
+  const isAdminUser = !!user && user.role === "admin";
   const route = state.route;
   if (route === "dashboard") main.appendChild(deps.renderDashboard(user, org));
   else if (route === "diagnostic") main.appendChild(deps.renderDiagnosticIndex(user, org));
@@ -144,9 +146,18 @@ export function renderRoute(main, user, org, deps) {
   else if (route === "chat") main.appendChild(deps.renderChat(user, org));
   else if (route === "roadmap") main.appendChild(deps.renderRoadmap(user, org));
   else if (route === "funnel") main.appendChild(deps.renderFunnel(user, org));
-  else if (route === "admin" && !isClient) main.appendChild(deps.renderAdmin(user));
-  else if (route === "knowledge" && !isClient) {
-    // The knowledge agent page is now a section of Admin; send old links there.
+  // Admin is role="admin" only, whatever the Internal/Client view switch says.
+  else if (route === "admin" && isAdminUser) main.appendChild(deps.renderAdmin(user));
+  // Agent chat page: admins only (either view), when the build sets
+  // VITE_KNOWLEDGE_ADMIN=1 and main.js supplies the page.
+  else if (
+    route === "knowledge" &&
+    deps.renderAgent &&
+    agentPageVisible(user, import.meta.env.VITE_KNOWLEDGE_ADMIN)
+  )
+    main.appendChild(deps.renderAgent(user));
+  else if (route === "knowledge" && isAdminUser) {
+    // Builds without the agent page: the agent's admin tools live on Admin.
     state.route = "admin";
     main.appendChild(deps.renderAdmin(user));
   } else {

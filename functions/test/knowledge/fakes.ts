@@ -4,12 +4,23 @@
 
 import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
+import type { Answerer, AnswerInput, RewriteInput } from "../../src/knowledge/answer";
 import type { Describer } from "../../src/knowledge/describer";
 import type { Embedder } from "../../src/knowledge/embedder";
 import { EMBEDDING_DIMENSIONS, type Description, type ParsedForm } from "../../src/knowledge/types";
 
 type Data = Record<string, unknown>;
-type Filter = { field: string; value: unknown };
+type Filter = { field: string; op: string; value: unknown };
+
+function matches(v: unknown, f: Filter): boolean {
+  switch (f.op) {
+    case ">=": return String(v) >= String(f.value);
+    case ">": return String(v) > String(f.value);
+    case "<=": return String(v) <= String(f.value);
+    case "<": return String(v) < String(f.value);
+    default: return v === f.value;
+  }
+}
 
 function toArray(v: unknown): number[] {
   if (v && typeof (v as { toArray?: unknown }).toArray === "function") return (v as { toArray(): number[] }).toArray();
@@ -64,7 +75,7 @@ export class FakeFirestore {
 
   query(collection: string, filters: Filter[] = [], order?: { field: string; dir: "asc" | "desc" }, max?: number) {
     const run = () => {
-      let rows = [...this.col(collection).entries()].filter(([, d]) => filters.every((f) => d[f.field] === f.value));
+      let rows = [...this.col(collection).entries()].filter(([, d]) => filters.every((f) => matches(d[f.field], f)));
       if (order) {
         const sign = order.dir === "desc" ? -1 : 1;
         rows = rows.sort(([, a], [, b]) => (String(a[order.field]) < String(b[order.field]) ? -sign : String(a[order.field]) > String(b[order.field]) ? sign : 0));
@@ -74,8 +85,8 @@ export class FakeFirestore {
     };
     return {
       _collection: collection,
-      where: (field: string, _op: string, value: unknown) =>
-        this.query(collection, [...filters, { field, value }], order, max),
+      where: (field: string, op: string, value: unknown) =>
+        this.query(collection, [...filters, { field, op, value }], order, max),
       orderBy: (field: string, dir: "asc" | "desc" = "asc") => this.query(collection, filters, { field, dir }, max),
       limit: (n: number) => this.query(collection, filters, order, n),
       get: async () => {
@@ -176,4 +187,44 @@ export function stubDescriber(overrides: Partial<Description> = {}): Describer &
       return { description, provider: "test-provider" };
     },
   };
+}
+
+/**
+ * Deterministic answerer. Records every answer and rewrite request. The rewrite
+ * returns `rewriteTo` (or the question unchanged), throws when `rewriteFail`,
+ * and is absent altogether when created with { rewrite: false }.
+ */
+export type StubAnswerer = Answerer & {
+  seen: AnswerInput[];
+  rewrites: RewriteInput[];
+  fail: boolean;
+  answered: boolean;
+  rewriteTo?: string;
+  rewriteFail: boolean;
+};
+
+export function stubAnswerer(opts: { rewrite?: boolean } = {}): StubAnswerer {
+  const a: StubAnswerer = {
+    model: "test-answerer",
+    seen: [],
+    rewrites: [],
+    fail: false,
+    answered: true,
+    rewriteFail: false,
+    async answer(input) {
+      if (a.fail) throw new Error("upstream 503");
+      a.seen.push(input);
+      return a.answered
+        ? { answer: "- grounded answer", answered: true, provider: "test-provider" }
+        : { answer: "That hasn't been covered yet.", answered: false, provider: "test-provider" };
+    },
+  };
+  if (opts.rewrite !== false) {
+    a.rewrite = async (input) => {
+      a.rewrites.push(input);
+      if (a.rewriteFail) throw new Error("rewrite timed out");
+      return a.rewriteTo ?? input.question;
+    };
+  }
+  return a;
 }

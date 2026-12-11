@@ -5,6 +5,7 @@
 //   knowledgeUploads     staff read the upload log
 //   knowledgeSetStatus   admin archive / restore a client's knowledge
 //   knowledgeCoverage    staff read what the agent holds for a client, per pillar
+//   knowledgeUsageReport staff read a usage report over a date range (requirement 11)
 //   knowledgeOnOrgDelete archive (not delete) a client's knowledge when its org is deleted
 //
 // Secrets OPENAI_API_KEY (embeddings) and OPENROUTER_API_KEY (describer and
@@ -29,6 +30,7 @@ import {
   handleIngest,
   handleSetStatus,
   handleUploads,
+  handleUsageReport,
   readClientAccess,
   type Caller,
   type HandlerDeps,
@@ -99,6 +101,13 @@ export const knowledgeCoverage = onCall(
   { region: REGION, secrets: [SENTRY_DSN], memory: "256MiB", timeoutSeconds: 30 },
   withSentry(async (request: CallableRequest<unknown>) =>
     handleCoverage({ db: getFirestore() }, callerOf(request), request.data),
+  ),
+);
+
+export const knowledgeUsageReport = onCall(
+  { region: REGION, secrets: [SENTRY_DSN], memory: "512MiB", timeoutSeconds: 120 },
+  withSentry(async (request: CallableRequest<unknown>) =>
+    handleUsageReport({ db: getFirestore() }, callerOf(request), request.data),
   ),
 );
 

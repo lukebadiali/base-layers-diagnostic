@@ -116,6 +116,10 @@
         "source": "/knowledgeCoverage",
         "function": { "functionId": "knowledgeCoverage", "region": "europe-west2" }
       },
+      {
+        "source": "/knowledgeUsageReport",
+        "function": { "functionId": "knowledgeUsageReport", "region": "europe-west2" }
+      },
       { "source": "**", "destination": "/index.html" }
     ]
   },

@@ -186,7 +186,7 @@ describe("createKnowledgeAdminPanel", () => {
       [...el.querySelectorAll(".knowledge-answer-text li")].map((li) => li.textContent),
     ).toEqual(["Target cold-chain firms", "Price per site"]);
     expect(el.querySelector(".knowledge-sources")?.textContent).toBe(
-      "Drew on: Pillar 1, ICP refresh (2026-11-11)",
+      "Drew on: Pillar 1 · ICP refresh · 2026-11-11",
     );
   });
 
@@ -642,7 +642,7 @@ describe("asking across all clients", () => {
     await vi.waitFor(() => expect(el.querySelector(".knowledge-sources")).toBeTruthy());
     expect(deps.ask).toHaveBeenCalledWith({ scope: "all", question: "Who do our clients target?" });
     expect(el.querySelector(".knowledge-sources")?.textContent).toMatch(
-      /Northwind Analytics: Pillar 1.*Bluefin Legal: Pillar 1/,
+      /Northwind Analytics · Pillar 1.*Bluefin Legal · Pillar 1/,
     );
   });
 

@@ -39,7 +39,7 @@ What they ask for:
 | Answerer | same DeepSeek route as the describer |
 
 - **Evaluation work:** test-data generation and grading use Claude on Hugh's Claude Code allowance (sub-agents), not an API key. There is no `ANTHROPIC_API_KEY`, and Hugh doesn't want one.
-- **Client-facing widget:** originally deferred until the agent was good; built in #104 ("Ask about your sessions"), but clients can only use it once `knowledgeConfig/access { clientAccess: true }` is written, which is still off.
+- **Client-facing widget:** originally deferred until the agent was good; built in #104 ("Ask about your sessions"), but it is hidden from real clients (`VITE_KNOWLEDGE_CLIENT=0`) and the server refuses them until `knowledgeConfig/access { clientAccess: true }` is written; both are still off (see §2 for how to release).
 - **Test clients:** Luke's book is mostly PE houses and consultancies. Keep test clients realistic, nothing whimsical.
 
 ---
@@ -63,20 +63,22 @@ The code is in `functions/src/knowledge/`, on `main` (merged in #103):
 | `logs.ts` | `knowledgeUploads` and `knowledgeQueries`. |
 | `callables.ts` | Callables: `knowledgeIngest`, `knowledgeAsk`, `knowledgeUploads`, `knowledgeSetStatus`, `knowledgeCoverage`. Trigger: `knowledgeOnOrgDelete` (archives). All in `europe-west2`, exported from `functions/src/index.ts`. |
 
-### Staff page (Agent tab)
+### Agent tab (admin chat page) and the Admin section
 
-Since #104 the panel is its own top-nav tab, **Agent** (route `knowledge`), shown to staff in the internal view when the build sets `VITE_KNOWLEDGE_ADMIN=1`. It is no longer on the Admin page. Code: `src/views/knowledge-admin.js`, `src/cloud/knowledge.js`, `src/main.js` `renderKnowledge`, `src/router.js`, `src/ui/chrome.js`. It has:
-- client picker (follows the top-bar org)
-- multi-file upload, processed one at a time in the browser. Uploads survive moving around the app but not closing the tab (the page warns on unload).
-- jobs table: Queued / Processing (with a timer) / Live / Failed, with Cancel, Retry and Clear finished
-- upload history for "This client" or "All clients" (with a Client column), auto-refreshing every 5 seconds while anything is processing. "Replaced" is keyed by `orgId|pillar`.
-- "What the agent knows" (10 pillars)
-- archive / restore (admin only, confirm in place)
-- test question (bullets, "Drew on" sources, "Not covered" marker), with an "Ask across all clients" tick box for staff
+**Agent tab (Dec 2026).** The top-nav **Agent** tab (route `knowledge`) is back as a chat page, **admins only**: role `admin` and a build with `VITE_KNOWLEDGE_ADMIN=1`, in both positions of the Internal/Client switch (same rule as Admin since `3d2ad3c`). Non-admins on `knowledge` land on the dashboard. Code: `src/views/agent-chat.js`, gate in `src/auth/knowledge-gate.js`, `src/main.js` `renderAgent`, `src/router.js`, `src/ui/chrome.js`. It has:
+- client picker (follows the top-bar org) plus "All clients" (`scope: "all"`)
+- one conversation per client, kept in memory (survives moving around the app, not a reload); the page is created once so asks in flight survive re-renders
+- follow-ups: each ask sends `history`, the last 6 completed turns of that thread (answers cut to 2000 characters); the server half is in `functions/src/knowledge/`
+- optional pillar filter (single client only), starter questions, "Clear conversation"
+- answers as bullets with "Drew on" sources (client named in All-clients mode) or the "Not covered" marker, shared with the Admin panel via `answerNodes()` in `src/views/knowledge-admin.js`
+
+**Admin section.** The "Client knowledge agent" section of the Admin page (user menu) keeps uploads, jobs, upload history, "What the agent knows", archive / restore, the test question and the usage report (`src/views/knowledge-admin.js`, `src/views/knowledge-usage.js`).
 
 ### Client widget
 
-`src/views/knowledge-widget.js`: "Ask about your sessions" on the dashboard, in the client view only (`isClientView`), behind `VITE_KNOWLEDGE_CLIENT=1` (set in all three CI build env blocks). It shows answers only, never sources. Real clients send no `orgId`; the server uses their login. Staff previewing the client view (Internal toggle off) ask with the on-screen `orgId`. No new callable was added for it, because new functions need manual IAM `allUsers` invoker grants that org policy blocks.
+`src/views/knowledge-widget.js`: "Ask about your sessions" on the dashboard, client view only. It shows answers only, never sources. Real clients send no `orgId`; the server uses their login. Staff previewing the client view (Internal toggle off) ask with the on-screen `orgId`. No new callable was added for it, because new functions need manual IAM `allUsers` invoker grants that org policy blocks.
+
+**Hidden from real clients until release.** Staff previewing the client view see it in `VITE_KNOWLEDGE_ADMIN=1` builds. Real clients see it only when the build sets `VITE_KNOWLEDGE_CLIENT=1`, which is `"0"` in all three CI build env blocks. **To release to clients:** set `VITE_KNOWLEDGE_CLIENT: "1"` in `.github/workflows/ci.yml` (all three blocks) **and** write `knowledgeConfig/access { clientAccess: true }`. The server check is the real control; the flag only hides the box.
 
 ### Production
 
@@ -334,7 +336,7 @@ Snapshots so far are in `~/Desktop/knowledge-deploy-snapshot`, `…-2` and `…-
 
 ### Not built yet
 
-- Weekly usage report email.
+- Weekly usage report **email**. The report itself is built (Admin > "Agent usage report", callable `knowledgeUsageReport`, last 30 days / last calendar month / custom range, CSV download); emailing it on a schedule is not.
 - Admin and client guides.
 - Document types other than the Session Capture Form (review doc, internal delivery framework).
 - Editing titles or tags after upload.

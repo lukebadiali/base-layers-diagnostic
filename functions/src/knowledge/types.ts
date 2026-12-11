@@ -27,8 +27,13 @@ export interface ParsedForm {
   capturedBy: string;
   summary: string;
   discussion: Array<{ topic: string; keyPoints: string }>;
-  recommendations: Array<{ area: string; recommendation: string; agreed: AgreedStatus }>;
-  nextSession: { date: string; focus: string; preparation: string };
+  /**
+   * agreedNote is the Agreed? cell's wording when it says more than a bare
+   * yes or no ("Partly. Trading name still open"). Only set when present.
+   */
+  recommendations: Array<{ area: string; recommendation: string; agreed: AgreedStatus; agreedNote?: string }>;
+  /** dateNote is any text written after the date ("02/12/2026 (monthly call)"), or the whole cell when it holds no date ("TBC"). Only set when present. */
+  nextSession: { date: string; focus: string; preparation: string; dateNote?: string };
 }
 
 /** What the describer adds. Every field is an AI tag from the signed-off list. */

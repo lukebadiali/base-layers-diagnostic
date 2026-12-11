@@ -64,7 +64,9 @@ export const knowledgeIngest = onCall(
     region: REGION,
     secrets: [SENTRY_DSN, OPENAI_API_KEY, OPENROUTER_API_KEY],
     memory: "512MiB",
-    timeoutSeconds: 120,
+    // Luke's first real form (24 Nov 2026) took 46-110s in the describer alone,
+    // against about 15s for the made-up eval forms, so 120s was too tight.
+    timeoutSeconds: 540,
   },
   withSentry(async (request: CallableRequest<unknown>) => handleIngest(deps(), callerOf(request), request.data)),
 );

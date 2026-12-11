@@ -18,7 +18,8 @@ export interface SearchHit {
   orgId: string;
   distance: number;
   kind: ChunkKind;
-  pillar: PillarKey;
+  /** null for a document uploaded without a pillar. */
+  pillar: PillarKey | null;
   sessionDate: string;
   sessionName: string;
   text: string;
@@ -26,6 +27,10 @@ export interface SearchHit {
   agreedStatus?: string;
   /** Set only for cross-client staff questions, from the orgs collection. */
   clientName?: string;
+  /** Set only on a chunk from an earlier version of a record: when it was replaced (ISO). */
+  supersededAt?: string;
+  /** "document" for a general document; absent for a Session Capture Form. */
+  documentType?: string;
 }
 
 export interface SearchOptions {
@@ -33,7 +38,16 @@ export interface SearchOptions {
   query: string;
   pillar?: PillarKey;
   limit?: number;
+  /**
+   * Also return up to this many chunks from earlier versions (status
+   * "superseded") of this org's records, after the current ones. Same orgId
+   * filter inside the vector query and the same fail-closed check.
+   */
+  superseded?: number;
 }
+
+/** Most earlier-version chunks one question may draw on (scope gaps, section 3). */
+export const MAX_SUPERSEDED_HITS = 3;
 
 /** Candidates fetched per hit returned, for the keyword re-rank to choose from. */
 const CANDIDATE_FACTOR = 3;
@@ -82,33 +96,62 @@ export function assertOneClient(orgId: string, hits: Array<{ orgId: string }>): 
   }
 }
 
-export async function searchKnowledge(db: Firestore, embedder: Embedder, opts: SearchOptions): Promise<SearchHit[]> {
-  if (!opts.orgId) throw new Error("orgId is required");
-  const [queryVector] = await embedder.embed([opts.query]);
-  let q = db.collection(CHUNKS_COLLECTION).where("orgId", "==", opts.orgId).where("status", "==", "current");
-  if (opts.pillar) q = q.where("pillar", "==", opts.pillar);
-  const limit = Math.min(opts.limit ?? 8, 50);
-  const snap = await q
-    .findNearest({
-      vectorField: "embedding",
-      queryVector,
-      limit: Math.min(limit * CANDIDATE_FACTOR, 50),
-      distanceMeasure: "COSINE",
-      distanceResultField: "distance",
-    })
-    .get();
-  const hits: SearchHit[] = snap.docs.map((d) => ({
+type Snap = { id: string; get(field: string): unknown };
+
+function toHit(d: Snap): SearchHit {
+  const hit: SearchHit = {
     id: d.id,
     orgId: d.get("orgId") as string,
     distance: d.get("distance") as number,
     kind: d.get("kind") as ChunkKind,
-    pillar: d.get("pillar") as PillarKey,
+    pillar: (d.get("pillar") as PillarKey | null | undefined) ?? null,
     sessionDate: d.get("sessionDate") as string,
     sessionName: d.get("sessionName") as string,
     text: d.get("text") as string,
     topicArea: d.get("topicArea") as string | undefined,
     agreedStatus: d.get("agreedStatus") as string | undefined,
-  }));
+  };
+  if (d.get("documentType") === "document") hit.documentType = "document";
+  if (d.get("status") === "superseded") hit.supersededAt = String(d.get("supersededAt") ?? "");
+  return hit;
+}
+
+async function nearest(
+  db: Firestore,
+  opts: { orgId: string; status: "current" | "superseded"; pillar?: PillarKey; queryVector: number[]; limit: number },
+): Promise<SearchHit[]> {
+  let q = db.collection(CHUNKS_COLLECTION).where("orgId", "==", opts.orgId).where("status", "==", opts.status);
+  if (opts.pillar) q = q.where("pillar", "==", opts.pillar);
+  const snap = await q
+    .findNearest({
+      vectorField: "embedding",
+      queryVector: opts.queryVector,
+      limit: opts.limit,
+      distanceMeasure: "COSINE",
+      distanceResultField: "distance",
+    })
+    .get();
+  return snap.docs.map(toHit);
+}
+
+export async function searchKnowledge(db: Firestore, embedder: Embedder, opts: SearchOptions): Promise<SearchHit[]> {
+  if (!opts.orgId) throw new Error("orgId is required");
+  const [queryVector] = await embedder.embed([opts.query]);
+  const limit = Math.min(opts.limit ?? 8, 50);
+  const hits = await nearest(db, {
+    orgId: opts.orgId,
+    status: "current",
+    pillar: opts.pillar,
+    queryVector,
+    limit: Math.min(limit * CANDIDATE_FACTOR, 50),
+  });
   assertOneClient(opts.orgId, hits);
-  return rerankByKeywords(opts.query, hits).slice(0, limit);
+  const current = rerankByKeywords(opts.query, hits).slice(0, limit);
+  const want = Math.min(Math.max(opts.superseded ?? 0, 0), MAX_SUPERSEDED_HITS);
+  if (!want || !current.length) return current;
+  // Uses the same vector indexes as current chunks: only the status value differs.
+  const earlier = await nearest(db, { orgId: opts.orgId, status: "superseded", pillar: opts.pillar, queryVector, limit: want });
+  assertOneClient(opts.orgId, earlier);
+  if (earlier.some((h) => !h.supersededAt)) throw new Error("Retrieval returned a live chunk as an earlier version; refusing to answer.");
+  return [...current, ...earlier];
 }

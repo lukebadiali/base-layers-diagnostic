@@ -5053,3 +5053,137 @@ ul.knowledge-answer-text li + li {
   resize: vertical;
   min-height: 44px;
 }
+
+/* Client Knowledge Agent scope gaps (Dec 2026): upload kinds, record history and
+   edit, tag library, weekly email, and the "?" help dialog. */
+.knowledge-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.knowledge-kind label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.knowledge-doc-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.knowledge-doc-fields[hidden] {
+  display: none;
+}
+.knowledge-doc-fields .knowledge-field {
+  flex: 1 1 260px;
+}
+.knowledge-subhead {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.knowledge-record-actions {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.knowledge-record-panel td {
+  background: var(--bg, #f7f7f8);
+  padding: 10px 12px;
+}
+.knowledge-versions {
+  font-size: 13px;
+}
+.knowledge-edit-form,
+.knowledge-tag-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+}
+.knowledge-edit-form .settings-form-label,
+.knowledge-tag-form .settings-form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.knowledge-tag-description,
+.usage-recipients {
+  width: 100%;
+  resize: vertical;
+}
+.knowledge-tag-add {
+  margin-bottom: 10px;
+}
+.knowledge-tag-actions {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.usage-weekly-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+}
+.knowledge-widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.help-btn {
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+.help-modal .help-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.help-modal .help-doc {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.help-modal .help-doc h3,
+.help-modal .help-doc h4,
+.help-modal .help-doc h5 {
+  margin: 16px 0 6px;
+  color: var(--ink);
+}
+.help-modal .help-doc ul,
+.help-modal .help-doc ol {
+  max-height: none;
+  overflow: visible;
+  margin: 6px 0 10px;
+  padding-left: 22px;
+}
+.help-modal .help-doc ul {
+  list-style: disc;
+}
+.help-modal .help-doc ol {
+  list-style: decimal;
+}
+.help-modal .help-doc ul li,
+.help-modal .help-doc ol li {
+  display: list-item;
+  padding: 2px 0;
+  border: 0;
+  margin: 0;
+}
+.help-modal .help-doc blockquote {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--line);
+}

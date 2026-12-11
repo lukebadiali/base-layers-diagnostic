@@ -2891,6 +2891,8 @@ import {
   let knowledgePanelPromise = null;
   /** Agent usage report on the Admin page, created once (VITE_KNOWLEDGE_ADMIN=1 only). */
   let knowledgeUsagePromise = null;
+  /** Agent tag library on the Admin page, created once (VITE_KNOWLEDGE_ADMIN=1 only). */
+  let knowledgeTagsPromise = null;
 
   // Client Knowledge Agent staff panel, shown as a section of the Admin page.
   // Off unless the build sets VITE_KNOWLEDGE_ADMIN=1; the check is inline so
@@ -2905,6 +2907,12 @@ import {
     const slot = h("div");
     frag.appendChild(slot);
     const next = { orgs: loadOrgMetas(), activeOrgId: state.orgId };
+    // UI hint only: the server checks the role on every write (knowledgeAdmin).
+    const isAdmin = !!(
+      state.fbUser &&
+      state.fbUser.appClaims &&
+      state.fbUser.appClaims.role === "admin"
+    );
     knowledgePanelPromise ??= Promise.all([
       import("./views/knowledge-admin.js"),
       import("./cloud/knowledge.js"),
@@ -2916,11 +2924,10 @@ import {
         listUploads: cloud.knowledgeUploads,
         getCoverage: cloud.knowledgeCoverage,
         setStatus: cloud.knowledgeSetStatus,
-        isAdmin: !!(
-          state.fbUser &&
-          state.fbUser.appClaims &&
-          state.fbUser.appClaims.role === "admin"
-        ),
+        listVersions: cloud.listVersions,
+        listTags: cloud.listTags,
+        updateDocument: cloud.updateDocument,
+        isAdmin,
       }),
     );
     void knowledgePanelPromise.then((panel) => {
@@ -2928,8 +2935,26 @@ import {
       slot.replaceChildren(panel);
       panel.restoreFocus();
     });
+    // Tag library (27 Oct call): built-in tags read-only, custom tags managed
+    // by admins. Created once, like the panel.
+    frag.appendChild(h("h2", { id: "admin-knowledge-tags" }, "Agent tag library"));
+    const tagsSlot = h("div");
+    frag.appendChild(tagsSlot);
+    knowledgeTagsPromise ??= Promise.all([
+      import("./views/knowledge-tags.js"),
+      import("./cloud/knowledge.js"),
+    ]).then(([view, cloud]) =>
+      view.createTagLibrary({
+        listTags: cloud.listTags,
+        upsertTag: cloud.upsertTag,
+        setTagStatus: cloud.setTagStatus,
+        isAdmin,
+      }),
+    );
+    void knowledgeTagsPromise.then((lib) => tagsSlot.replaceChildren(lib));
     // Usage report (requirement 11): created once, so a report on screen
-    // survives the page's unrelated re-renders.
+    // survives the page's unrelated re-renders. Also the weekly email
+    // settings and the stored weekly reports.
     frag.appendChild(h("h2", { id: "admin-knowledge-usage" }, "Agent usage report"));
     const usageSlot = h("div");
     frag.appendChild(usageSlot);
@@ -2937,7 +2962,14 @@ import {
       import("./views/knowledge-usage.js"),
       import("./cloud/knowledge.js"),
     ]).then(([view, cloud]) =>
-      view.createKnowledgeUsageReport({ getReport: cloud.knowledgeUsageReport }),
+      view.createKnowledgeUsageReport({
+        getReport: cloud.knowledgeUsageReport,
+        getReportSettings: cloud.getReportSettings,
+        setReportSettings: cloud.setReportSettings,
+        listWeeklyReports: cloud.listWeeklyReports,
+        getWeeklyReport: cloud.getWeeklyReport,
+        isAdmin,
+      }),
     );
     void knowledgeUsagePromise.then((report) => usageSlot.replaceChildren(report));
     return frag;

@@ -59,6 +59,7 @@ describe("agent chat page", () => {
     expect([...client.options].map((o) => o.textContent)).toEqual([
       "Northwind Analytics",
       "Bluefin Legal",
+      "BeDeveloped (internal)",
       "All clients",
     ]);
   });
@@ -66,7 +67,11 @@ describe("agent chat page", () => {
   it("asks the selected client by orgId and renders bullets with sources", async () => {
     const { el, ask, say, input } = setup();
     await say("  Who is our ideal customer?  ");
-    expect(ask).toHaveBeenCalledWith({ orgId: "org-nw", question: "Who is our ideal customer?" });
+    expect(ask).toHaveBeenCalledWith({
+      orgId: "org-nw",
+      question: "Who is our ideal customer?",
+      format: "bullets",
+    });
     expect(input.value).toBe("");
     expect(el.querySelector(".agent-msg-user")?.textContent).toContain(
       "Who is our ideal customer?",
@@ -93,7 +98,11 @@ describe("agent chat page", () => {
     pillar.value = "3";
     pick("__all__");
     await say("Who do our clients target?");
-    expect(ask).toHaveBeenCalledWith({ scope: "all", question: "Who do our clients target?" });
+    expect(ask).toHaveBeenCalledWith({
+      scope: "all",
+      question: "Who do our clients target?",
+      format: "bullets",
+    });
     expect(el.querySelector(".knowledge-sources")?.textContent).toBe(
       "Drew on: Northwind Analytics · Pillar 1 · ICP · d1",
     );
@@ -107,6 +116,7 @@ describe("agent chat page", () => {
       orgId: "org-nw",
       question: "What did the review say?",
       pillar: "review",
+      format: "bullets",
     });
   });
 
@@ -175,6 +185,7 @@ describe("agent chat page", () => {
     expect(/** @type {*} */ (ask.mock.calls[1][0])).toEqual({
       orgId: "org-bf",
       question: "About Bluefin",
+      format: "bullets",
     });
     pick("org-nw");
     const users = [...el.querySelectorAll(".agent-msg-user .agent-msg-text")].map(
@@ -189,7 +200,11 @@ describe("agent chat page", () => {
     expect(chips()).toEqual(STARTERS_CLIENT);
     /** @type {HTMLButtonElement} */ (el.querySelector(".agent-starter")).click();
     await flush();
-    expect(ask).toHaveBeenCalledWith({ orgId: "org-nw", question: STARTERS_CLIENT[0] });
+    expect(ask).toHaveBeenCalledWith({
+      orgId: "org-nw",
+      question: STARTERS_CLIENT[0],
+      format: "bullets",
+    });
     expect(el.querySelector(".agent-starter")).toBeNull();
     pick("__all__");
     expect(chips()).toEqual(STARTERS_ALL);
@@ -257,7 +272,7 @@ describe("agent chat page", () => {
     expect(ask).not.toHaveBeenCalled();
     input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     await flush();
-    expect(ask).toHaveBeenCalledWith({ orgId: "org-nw", question: "line one" });
+    expect(ask).toHaveBeenCalledWith({ orgId: "org-nw", question: "line one", format: "bullets" });
   });
 
   it("update() keeps the element and conversation, follows the top bar", async () => {
@@ -279,5 +294,53 @@ describe("agent chat page", () => {
     expect(input.getAttribute("maxlength")).toBe("500");
     expect(el.querySelector('label[for="agent-client"]')).toBeTruthy();
     expect(el.querySelector('label[for="agent-pillar"]')).toBeTruthy();
+  });
+});
+
+describe("agent chat: format, internal workspace and help (scope gaps)", () => {
+  it("sends the chosen answer format", async () => {
+    const { el, ask, say } = setup();
+    const format = /** @type {HTMLSelectElement} */ (el.querySelector("#agent-format"));
+    expect([...format.options].map((o) => o.textContent)).toEqual(["Bullets", "Short"]);
+    expect(format.value).toBe("bullets");
+    format.value = "short";
+    await say("Who is our ideal customer?");
+    expect(ask).toHaveBeenCalledWith({
+      orgId: "org-nw",
+      question: "Who is our ideal customer?",
+      format: "short",
+    });
+  });
+
+  it("renders a Short answer as a paragraph", async () => {
+    const ask = vi.fn(async () => reply("Cold-chain logistics firms with 50 to 500 staff."));
+    const { el, say } = setup({ ask });
+    await say("Who?");
+    const agent = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
+    expect(agent.querySelector("li")).toBeNull();
+    expect(agent.querySelector(".knowledge-answer-text")?.textContent).toMatch(/Cold-chain/);
+  });
+
+  it("asks the internal workspace by its reserved orgId, in its own thread", async () => {
+    const { el, ask, pick, say } = setup();
+    pick("_bedeveloped_internal");
+    expect(el.querySelector(".agent-empty")?.textContent).toMatch(
+      /BeDeveloped's own delivery material/,
+    );
+    await say("What does our framework say about discovery?");
+    expect(ask).toHaveBeenCalledWith({
+      orgId: "_bedeveloped_internal",
+      question: "What does our framework say about discovery?",
+      format: "bullets",
+    });
+    pick("org-nw");
+    expect(el.querySelector(".agent-msg-user")).toBeNull();
+  });
+
+  it("has a ? button for the admin guide and cheat sheet", () => {
+    const { el } = setup();
+    expect(el.querySelector(".help-btn")?.getAttribute("aria-label")).toBe(
+      "Help: client knowledge agent",
+    );
   });
 });

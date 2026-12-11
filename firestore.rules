@@ -352,6 +352,13 @@ service cloud.firestore {
     }
 
     // ── funnelComments/{id} (orgId field per ARCHITECTURE.md §4) ─────
+    // ── Client Knowledge Agent: server-only, no match on purpose ──────
+    // knowledgeRecords, knowledgeChunks, knowledgeUploads, knowledgeQueries,
+    // knowledgeConfig, knowledgeTags, knowledgeReports and mail (the Trigger
+    // Email queue) are read and written only by Cloud Functions. With no match
+    // here the default deny applies to every role, admin included; pinned by
+    // tests/rules/knowledge-deny-all.test.js.
+
     match /funnelComments/{id} {
       allow read:   if inOrg(resource.data.orgId) && notDeleted(resource.data);
       allow create: if inOrg(request.resource.data.orgId)

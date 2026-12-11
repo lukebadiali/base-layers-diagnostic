@@ -47,13 +47,17 @@ describe("ingestSessionForm", () => {
     expect(rec.describerProvider).toBe("test-provider");
   });
 
-  it("a new upload for the same client and pillar replaces the old one", async () => {
+  it("a new upload for the same client and pillar replaces the old one; the old chunks are kept as superseded", async () => {
     await ingest("org-nw", "Northwind Analytics", "northwind-p1-v1.docx");
     const r = await ingest("org-nw", "Northwind Analytics", "northwind-p1-v2.docx");
     expect(r.replacedChunks).toBe(8);
-    const chunks = chunksFor("org-nw");
-    expect(chunks.every((c) => c.sessionDate === "2026-11-11")).toBe(true);
-    expect(chunks.some((c) => String(c.text).includes("logistics and freight firms"))).toBe(false);
+    const all = chunksFor("org-nw");
+    const live = all.filter((c) => c.status === "current");
+    const old = all.filter((c) => c.status === "superseded");
+    expect(live.every((c) => c.sessionDate === "2026-11-11")).toBe(true);
+    expect(live.some((c) => String(c.text).includes("logistics and freight firms"))).toBe(false);
+    expect(old).toHaveLength(8);
+    expect(old.every((c) => c.sessionDate === "2026-10-14" && c.supersededAt && c.recordId === "org-nw__1")).toBe(true);
     expect(fake.col(RECORDS_COLLECTION).size).toBe(1);
   });
 

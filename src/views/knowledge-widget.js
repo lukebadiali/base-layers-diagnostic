@@ -15,7 +15,12 @@
 // which sessions an answer drew on.
 import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
-import { bulletItems } from "./knowledge-admin.js";
+import { bulletItems } from "./knowledge-text.js";
+import { helpButton } from "./knowledge-help.js";
+import clientGuide from "../../docs/client-knowledge-agent/guides/client-prompting-guide.md?raw";
+
+/** The guide behind the widget's "?" (client-facing; only shown once clients are released). */
+export const CLIENT_HELP_DOCS = [{ title: "How to ask", markdown: clientGuide }];
 
 /** @param {Record<string, unknown> | undefined} [env] */
 export function knowledgeWidgetEnabled(env = import.meta.env) {
@@ -57,7 +62,10 @@ export function createKnowledgeWidget(deps) {
   const answerBox = h("div", { class: "knowledge-answer", "aria-live": "polite" });
 
   root.append(
-    h("h3", { class: "section-h3-tight" }, "Ask about your sessions"),
+    h("div", { class: "knowledge-widget-head" }, [
+      h("h3", { class: "section-h3-tight" }, "Ask about your sessions"),
+      helpButton({ label: "How to ask the assistant", docs: CLIENT_HELP_DOCS, h }),
+    ]),
     h(
       "p",
       { class: "muted-paragraph" },

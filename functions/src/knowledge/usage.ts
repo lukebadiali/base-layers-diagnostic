@@ -11,7 +11,7 @@
 
 import type { Firestore } from "firebase-admin/firestore";
 import { ALL_CLIENTS_ORG, QUERIES_COLLECTION, UPLOADS_COLLECTION } from "./logs";
-import { RECORDS_COLLECTION } from "./types";
+import { INTERNAL_ORG_ID, INTERNAL_ORG_NAME, RECORDS_COLLECTION } from "./types";
 
 /** Longest range one report covers. */
 export const MAX_RANGE_DAYS = 366;
@@ -143,7 +143,11 @@ export function buildUsageReport(input: UsageInput): UsageReport {
   const heavyThreshold = Math.max(HEAVY_PER_WEEK, Math.ceil((HEAVY_PER_WEEK * days) / 7));
   const orgName = new Map(input.orgs.map((o) => [o.id, o.name]));
   const nameOf = (orgId: string) =>
-    orgId === ALL_CLIENTS_ORG ? "All clients (staff)" : (orgName.get(orgId) ?? "Deleted client");
+    orgId === ALL_CLIENTS_ORG
+      ? "All clients (staff)"
+      : orgId === INTERNAL_ORG_ID
+        ? INTERNAL_ORG_NAME
+        : (orgName.get(orgId) ?? "Deleted client");
   const userOf = (uid: string) => {
     const u = input.users.get(uid);
     return u ? u.name || u.email || uid : "Removed user";
@@ -243,7 +247,9 @@ export function buildUsageReport(input: UsageInput): UsageReport {
 
   for (const c of byOrg.values()) {
     c.users = usersPerOrg.get(c.orgId)?.size ?? 0;
-    // Only a client whose agent has live material can be "not using" it.
+    // Only a client whose agent has live material can be "not using" it. The
+    // internal BeDeveloped workspace is not a client and is never flagged.
+    if (c.orgId === INTERNAL_ORG_ID) continue;
     if (c.questions >= heavyThreshold) c.flag = "heavy";
     else if (c.questions === 0 && c.knowledge === "current") c.flag = "unused";
   }

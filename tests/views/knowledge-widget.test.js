@@ -14,7 +14,7 @@ function setup(ask) {
   const el = createKnowledgeWidget({ orgName: "Northwind Analytics", ask });
   document.body.replaceChildren(el);
   const q = /** @type {HTMLInputElement} */ (el.querySelector("input"));
-  const btn = /** @type {HTMLButtonElement} */ (el.querySelector("button"));
+  const btn = /** @type {HTMLButtonElement} */ (el.querySelector(".row button"));
   return { el, q, btn };
 }
 
@@ -77,5 +77,22 @@ describe("knowledge widget", () => {
     q.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter" }));
     await flush();
     expect(ask).toHaveBeenCalledWith("Hello");
+  });
+});
+
+describe("knowledge widget help", () => {
+  it("has a ? that opens the client prompting guide only", () => {
+    const root = document.createElement("div");
+    root.id = "modalRoot";
+    root.className = "modal-root hidden";
+    const el = createKnowledgeWidget({ orgName: "Northwind", ask: vi.fn() });
+    document.body.replaceChildren(el, root);
+    const help = /** @type {HTMLButtonElement} */ (el.querySelector(".help-btn"));
+    expect(help.getAttribute("aria-label")).toBe("How to ask the assistant");
+    help.click();
+    expect(root.classList.contains("hidden")).toBe(false);
+    expect(root.querySelector(".help-tabs")).toBeNull();
+    expect(root.querySelector(".help-doc")?.textContent).toMatch(/Good questions/);
+    expect(root.textContent).not.toMatch(/Admin guide|tag library/);
   });
 });

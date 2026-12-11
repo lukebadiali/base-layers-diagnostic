@@ -12,6 +12,13 @@ import {
   knowledgeAdminEnabled,
   MAX_UPLOAD_BYTES,
   toBase64,
+  checkDocumentFile,
+  titleProblem,
+  titleFromFileName,
+  parseTagValues,
+  withInternal,
+  versionsTable,
+  INTERNAL_ORG_ID,
 } from "../../src/views/knowledge-admin.js";
 
 // Microtask flush: the root test setup installs fake timers, so setTimeout never fires.
@@ -174,7 +181,7 @@ describe("createKnowledgeAdminPanel", () => {
 
   it("asks the selected client's agent and shows the answer with sources", async () => {
     const { el, deps } = setup();
-    const q = /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]'));
+    const q = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question"));
     q.value = "  Who is our ideal customer?  ";
     button(el, "Ask").click();
     await vi.waitFor(() => expect(el.querySelector(".knowledge-answer-text")).toBeTruthy());
@@ -207,7 +214,7 @@ describe("createKnowledgeAdminPanel", () => {
         provider: "",
       })),
     });
-    /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]')).value = "q";
+    /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question")).value = "q";
     button(el, "Ask").click();
     await vi.waitFor(() => expect(el.querySelector(".knowledge-answer-text")).toBeTruthy());
     expect(el.querySelector(".knowledge-answer img")).toBeNull();
@@ -218,7 +225,7 @@ describe("createKnowledgeAdminPanel", () => {
     const { el } = setup({
       ask: vi.fn(async () => Promise.reject(new Error("The agent couldn't answer just now."))),
     });
-    /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]')).value = "q";
+    /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question")).value = "q";
     button(el, "Ask").click();
     await vi.waitFor(() =>
       expect(el.querySelector(".knowledge-answer .auth-error")?.textContent).toMatch(
@@ -278,7 +285,8 @@ describe("panel behaviour after the local walkthrough", () => {
         provider: "",
       })),
     });
-    /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]')).value = "TikTok?";
+    /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question")).value =
+      "TikTok?";
     button(el, "Ask").click();
     await vi.waitFor(() =>
       expect(el.querySelector(".knowledge-sources")?.textContent).toMatch(/Not covered/),
@@ -381,7 +389,7 @@ describe("panel behaviour after the local walkthrough", () => {
 describe("focus across re-renders", () => {
   it("puts focus back in the question box when the panel is re-attached", () => {
     const { el } = setup();
-    const q = /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]'));
+    const q = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question"));
     q.focus();
     q.value = "half-typed";
     const slot = document.createElement("div");
@@ -394,7 +402,7 @@ describe("focus across re-renders", () => {
 
   it("does not steal focus the user moved elsewhere", () => {
     const { el } = setup();
-    const q = /** @type {HTMLInputElement} */ (el.querySelector('input[type="text"]'));
+    const q = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question"));
     const other = document.createElement("input");
     document.body.appendChild(other);
     q.focus();
@@ -636,7 +644,7 @@ describe("asking across all clients", () => {
     await flush();
     const box = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-all-clients"));
     box.click();
-    const q = /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-question"));
+    const q = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question"));
     q.value = "Who do our clients target?";
     button(el, "Ask").click();
     await vi.waitFor(() => expect(el.querySelector(".knowledge-sources")).toBeTruthy());
@@ -649,7 +657,7 @@ describe("asking across all clients", () => {
   it("asks only the selected client when the box is not ticked", async () => {
     const { el, deps } = setup();
     await flush();
-    const q = /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-question"));
+    const q = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-test-question"));
     q.value = "Who is our ideal customer?";
     button(el, "Ask").click();
     await vi.waitFor(() => expect(deps.ask).toHaveBeenCalled());
@@ -768,5 +776,423 @@ describe("upload jobs page", () => {
     expect(el.querySelector(".knowledge-log")?.textContent).toMatch(
       /Northwind Analytics.*Bluefin Legal/,
     );
+  });
+});
+
+// ── Scope gaps (Dec 2026): documents, history, edit, internal workspace ──
+
+const V1 = {
+  uploadId: "u1",
+  sourceFileName: "playbook-v1.pdf",
+  uploadedAt: "2026-11-01T09:00:00.000Z",
+  uploadedBy: "luke@bedeveloped.com",
+  chunkCount: 4,
+  supersededAt: "2026-12-01T09:00:00.000Z",
+};
+const V2 = {
+  uploadId: "u2",
+  sourceFileName: "playbook-v2.pdf",
+  uploadedAt: "2026-12-01T09:00:00.000Z",
+  uploadedBy: "george@bedeveloped.com",
+  chunkCount: 5,
+};
+const DOC = {
+  recordId: "org-nw__doc__go-to-market-playbook",
+  kind: /** @type {const} */ ("document"),
+  title: "Go-to-market playbook",
+  pillar: "3",
+  status: /** @type {const} */ ("current"),
+  sourceFileName: "playbook-v2.pdf",
+  uploadedAt: "2026-12-01T09:00:00.000Z",
+  chunkCount: 5,
+  versions: [V1, V2],
+  customTags: { "Funding stage": ["Series A"], "Old tag": ["kept"] },
+};
+
+describe("document helpers", () => {
+  it("checkDocumentFile accepts .docx, .pdf, .txt and .md under 5 MB", () => {
+    expect(checkDocumentFile(undefined)).toMatch(/Choose a document/);
+    for (const n of ["a.docx", "b.PDF", "c.txt", "d.md"]) {
+      expect(checkDocumentFile({ name: n, size: 10 })).toBeNull();
+    }
+    expect(checkDocumentFile({ name: "e.xlsx", size: 10 })).toMatch(/\.docx, \.pdf, \.txt or \.md/);
+    expect(checkDocumentFile({ name: "f.pdf", size: MAX_UPLOAD_BYTES + 1 })).toMatch(/over 5 MB/);
+  });
+
+  it("titleProblem needs 1 to 200 characters and explains replace-by-title", () => {
+    expect(titleProblem("  ")).toMatch(/same title for the same client replaces/);
+    expect(titleProblem("x".repeat(201))).toMatch(/200/);
+    expect(titleProblem("Playbook")).toBeNull();
+  });
+
+  it("titleFromFileName drops the extension", () => {
+    expect(titleFromFileName("Go_to_market playbook.pdf")).toBe("Go to market playbook");
+  });
+
+  it("parseTagValues splits on commas, trims and drops blanks and repeats", () => {
+    expect(parseTagValues(" Series A, , series a,Seed ")).toEqual(["Series A", "Seed"]);
+  });
+
+  it("withInternal appends the internal workspace once", () => {
+    expect(withInternal(ORGS).map((o) => o.id)).toEqual(["org-nw", "org-bf", INTERNAL_ORG_ID]);
+    expect(withInternal(withInternal(ORGS))).toHaveLength(3);
+  });
+
+  it("uploadStates treats each document title as its own record", () => {
+    const base = {
+      orgId: "o",
+      clientName: "",
+      uploadedBy: "",
+      startedAt: "",
+      status: /** @type {const} */ ("succeeded"),
+    };
+    expect(
+      uploadStates([
+        { ...base, id: "3", fileName: "b.pdf", kind: "document", recordId: "o__doc__b" },
+        { ...base, id: "2", fileName: "a2.pdf", kind: "document", recordId: "o__doc__a" },
+        { ...base, id: "1", fileName: "a1.pdf", kind: "document", recordId: "o__doc__a" },
+        { ...base, id: "0", fileName: "p1.docx", pillar: "1" },
+      ]),
+    ).toEqual(["live", "live", "replaced", "live"]);
+  });
+
+  it("versionsTable lists newest first with who and when replaced", () => {
+    const t = versionsTable([V1, V2]);
+    const rows = [...t.querySelectorAll("tbody tr")];
+    expect(rows[0].textContent).toMatch(/playbook-v2\.pdf.*george@bedeveloped\.com.*Current/);
+    expect(rows[1].textContent).toMatch(/playbook-v1\.pdf.*luke@bedeveloped\.com/);
+    expect(rows[1].className).toBe("is-replaced");
+    expect(versionsTable([]).textContent).toMatch(/No earlier versions/);
+  });
+});
+
+/** @param {HTMLElement} el */
+function chooseDocKind(el) {
+  const doc = /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-kind-doc"));
+  doc.checked = true;
+  doc.dispatchEvent(new Event("change"));
+}
+
+describe("uploading other documents", () => {
+  it("switches the form between Session Capture Form and Other document", () => {
+    const { el } = setup();
+    const fields = /** @type {HTMLElement} */ (el.querySelector(".knowledge-doc-fields"));
+    const input = /** @type {HTMLInputElement} */ (el.querySelector('input[type="file"]'));
+    expect(fields.hidden).toBe(true);
+    expect(input.multiple).toBe(true);
+    expect(button(el, "Upload form")).toBeTruthy();
+    chooseDocKind(el);
+    expect(fields.hidden).toBe(false);
+    expect(input.accept).toBe(".docx,.pdf,.txt,.md");
+    expect(input.multiple).toBe(false);
+    expect(button(el, "Upload document")).toBeTruthy();
+    expect(el.querySelector(".knowledge-kind-hint")?.textContent).toMatch(
+      /same title again for this client replaces it/,
+    );
+  });
+
+  it("requires a title, then sends kind, title and pillar", async () => {
+    const { el, deps } = setup({
+      ingest: vi.fn(async () => ({
+        chunks: 5,
+        replacedChunks: 4,
+        recordId: DOC.recordId,
+        kind: "document",
+      })),
+    });
+    await flush();
+    chooseDocKind(el);
+    chooseFile(el, new File([new Uint8Array([1, 2, 3])], "playbook.pdf"));
+    button(el, "Upload document").click();
+    await flush();
+    expect(el.querySelector(".auth-error")?.textContent).toMatch(/Give the document a title/);
+    expect(deps.ingest).not.toHaveBeenCalled();
+
+    /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-doc-title")).value =
+      " Go-to-market playbook ";
+    /** @type {HTMLSelectElement} */ (el.querySelector("#knowledge-doc-pillar")).value = "3";
+    button(el, "Upload document").click();
+    await vi.waitFor(() => expect(deps.ingest).toHaveBeenCalled());
+    expect(deps.ingest).toHaveBeenCalledWith({
+      orgId: "org-nw",
+      fileName: "playbook.pdf",
+      fileBase64: "AQID",
+      kind: "document",
+      title: "Go-to-market playbook",
+      pillar: "3",
+    });
+    await vi.waitFor(() => expect(el.querySelector(".knowledge-ok")).toBeTruthy());
+    expect(el.querySelector(".knowledge-ok")?.textContent).toMatch(
+      /Document "Go-to-market playbook" is now live for Northwind Analytics \(it replaced the earlier version/,
+    );
+    expect(el.querySelector(".knowledge-jobs")?.textContent).toMatch(
+      /"Go-to-market playbook" \(playbook\.pdf\)/,
+    );
+  });
+
+  it("leaves the pillar out when none is chosen, and rejects other file types", async () => {
+    const { el, deps } = setup();
+    await flush();
+    chooseDocKind(el);
+    chooseFile(el, new File(["x"], "sheet.xlsx"));
+    /** @type {HTMLInputElement} */ (el.querySelector("#knowledge-doc-title")).value = "Sheet";
+    button(el, "Upload document").click();
+    await flush();
+    expect(el.querySelector(".auth-error")?.textContent).toMatch(/\.docx, \.pdf, \.txt or \.md/);
+    chooseFile(el, new File(["hello"], "notes.md"));
+    button(el, "Upload document").click();
+    await vi.waitFor(() => expect(deps.ingest).toHaveBeenCalled());
+    expect(/** @type {*} */ (deps.ingest.mock.calls[0])[0]).not.toHaveProperty("pillar");
+  });
+
+  it("forms are still sent without kind, as before", async () => {
+    const { el, deps } = setup();
+    await flush();
+    chooseFile(el, new File([new Uint8Array([0x50, 0x4b, 3, 4])], "Pillar 1.docx"));
+    button(el, "Upload form").click();
+    await vi.waitFor(() => expect(deps.ingest).toHaveBeenCalled());
+    expect(/** @type {*} */ (deps.ingest.mock.calls[0])[0]).not.toHaveProperty("kind");
+  });
+
+  it("shows document titles in the upload history", async () => {
+    const { el } = setup({
+      listUploads: vi.fn(async () => [
+        {
+          id: "u9",
+          orgId: "org-nw",
+          clientName: "Northwind Analytics",
+          fileName: "playbook.pdf",
+          uploadedBy: "a",
+          status: "succeeded",
+          startedAt: "2026-12-01T09:00:00.000Z",
+          kind: "document",
+          title: "Go-to-market playbook",
+          recordId: DOC.recordId,
+        },
+      ]),
+    });
+    await flush();
+    expect(el.querySelector(".knowledge-log tbody tr")?.textContent).toMatch(
+      /Go-to-market playbook \(playbook\.pdf\)/,
+    );
+  });
+});
+
+describe("what the agent knows: documents, history and edit", () => {
+  const coverage = () => ({
+    status: /** @type {const} */ ("current"),
+    pillars: [{ ...P1, recordId: "org-nw__1", title: "Week 5 - ICP refresh", versions: [V2] }],
+    documents: [DOC],
+  });
+  const TAG_LIST = [
+    { id: "pillar", name: "Pillar", description: "", builtIn: true, status: "active" },
+    {
+      id: "c1",
+      name: "Funding stage",
+      description: "Investor stage",
+      builtIn: false,
+      status: "active",
+    },
+    { id: "c2", name: "Old tag", description: "", builtIn: false, status: "retired" },
+  ];
+
+  it("lists documents beside the pillars", async () => {
+    const { el } = setup({ getCoverage: vi.fn(async () => coverage()) });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    expect(doc.textContent).toMatch(/Go-to-market playbook.*Pillar 3.*playbook-v2\.pdf/);
+    expect(el.querySelectorAll(".knowledge-pillars tbody tr")).toHaveLength(10);
+  });
+
+  it("History toggles the versions, from listVersions", async () => {
+    const listVersions = vi.fn(async () => [V1, V2]);
+    const { el } = setup({ getCoverage: vi.fn(async () => coverage()), listVersions });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    button(doc, "History").click();
+    await flush();
+    expect(listVersions).toHaveBeenCalledWith({ recordId: DOC.recordId });
+    const panel = /** @type {HTMLElement} */ (el.querySelector(".knowledge-record-panel"));
+    expect(panel.querySelectorAll(".knowledge-versions tbody tr")).toHaveLength(2);
+    expect(panel.textContent).toMatch(/luke@bedeveloped\.com/);
+    button(doc, "History").click();
+    expect(el.querySelector(".knowledge-record-panel")).toBeNull();
+  });
+
+  it("History falls back to the coverage versions if listVersions fails", async () => {
+    const { el } = setup({
+      getCoverage: vi.fn(async () => coverage()),
+      listVersions: vi.fn(async () => {
+        throw new Error("down");
+      }),
+    });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    button(doc, "History").click();
+    await flush();
+    expect(
+      el.querySelectorAll(".knowledge-record-panel .knowledge-versions tbody tr"),
+    ).toHaveLength(2);
+  });
+
+  it("admins edit a record's title and custom tags; retired tag values are kept", async () => {
+    const updateDocument = vi.fn(async () => ({ recordId: DOC.recordId }));
+    const { el, deps } = setup({
+      getCoverage: vi.fn(async () => coverage()),
+      listTags: vi.fn(async () => TAG_LIST),
+      updateDocument,
+    });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    button(doc, "Edit").click();
+    await flush();
+    const title = /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-edit-title"));
+    const tags = /** @type {HTMLInputElement[]} */ ([
+      ...el.querySelectorAll(".knowledge-edit-tag"),
+    ]);
+    expect(title.value).toBe("Go-to-market playbook");
+    // Only active custom tags are offered.
+    expect(tags.map((t) => t.dataset.tag)).toEqual(["Funding stage"]);
+    expect(tags[0].value).toBe("Series A");
+    title.value = "GTM playbook";
+    tags[0].value = "Series A, Series B";
+    button(el, "Save changes").click();
+    await flush();
+    expect(updateDocument).toHaveBeenCalledWith({
+      recordId: DOC.recordId,
+      title: "GTM playbook",
+      customTags: { "Funding stage": ["Series A", "Series B"], "Old tag": ["kept"] },
+    });
+    expect(el.querySelector(".knowledge-coverage-msg .knowledge-ok")?.textContent).toMatch(
+      /Saved "GTM playbook"/,
+    );
+    expect(deps.notify).toHaveBeenCalledWith("success", "Record updated.");
+  });
+
+  it("a title-only edit sends no tag values, so none are overwritten", async () => {
+    const updateDocument = vi.fn(async () => ({ recordId: DOC.recordId }));
+    const { el } = setup({
+      getCoverage: vi.fn(async () => coverage()),
+      listTags: vi.fn(async () => TAG_LIST),
+      updateDocument,
+    });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    button(doc, "Edit").click();
+    await flush();
+    /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-edit-title")).value = "Renamed";
+    button(el, "Save changes").click();
+    await flush();
+    expect(updateDocument).toHaveBeenCalledWith({ recordId: DOC.recordId, title: "Renamed" });
+  });
+
+  it("forms get Edit only when their tag values are known, and never a title field", async () => {
+    const updateDocument = vi.fn(async () => ({}));
+    const withTags = {
+      status: /** @type {const} */ ("current"),
+      pillars: [{ ...P1, recordId: "org-nw__1", customTags: { "Funding stage": [] } }],
+      documents: [],
+    };
+    const { el } = setup({
+      getCoverage: vi.fn(async () => withTags),
+      listTags: vi.fn(async () => TAG_LIST),
+      updateDocument,
+    });
+    await flush();
+    const first = /** @type {HTMLElement} */ (el.querySelector(".knowledge-pillars tbody tr"));
+    button(first, "Edit").click();
+    await flush();
+    expect(el.querySelector(".knowledge-edit-title")).toBeNull();
+    expect(el.querySelector(".knowledge-edit-form")?.textContent).toMatch(
+      /title comes from the form/,
+    );
+    /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-edit-tag")).value = "Seed";
+    button(el, "Save changes").click();
+    await flush();
+    expect(updateDocument).toHaveBeenCalledWith({
+      recordId: "org-nw__1",
+      customTags: { "Funding stage": ["Seed"] },
+    });
+
+    const noTags = setup({
+      getCoverage: vi.fn(async () => coverage()),
+      updateDocument,
+    });
+    await flush();
+    const row = /** @type {HTMLElement} */ (noTags.el.querySelector(".knowledge-pillars tbody tr"));
+    expect(button(row, "History")).toBeTruthy();
+    expect(button(row, "Edit")).toBeUndefined();
+  });
+
+  it("edit shows the server's reason when refused", async () => {
+    const { el } = setup({
+      getCoverage: vi.fn(async () => coverage()),
+      listTags: vi.fn(async () => []),
+      updateDocument: vi.fn(async () => {
+        throw new Error("Only an admin can edit records.");
+      }),
+    });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    button(doc, "Edit").click();
+    await flush();
+    /** @type {HTMLInputElement} */ (el.querySelector(".knowledge-edit-title")).value = "New";
+    button(el, "Save changes").click();
+    await flush();
+    expect(el.querySelector(".knowledge-edit-form .auth-error")?.textContent).toBe(
+      "Only an admin can edit records.",
+    );
+  });
+
+  it("non-admin staff get History but no Edit", async () => {
+    const { el } = setup({
+      isAdmin: false,
+      getCoverage: vi.fn(async () => coverage()),
+      updateDocument: vi.fn(),
+    });
+    await flush();
+    const doc = /** @type {HTMLElement} */ (el.querySelector(".knowledge-documents tbody tr"));
+    expect(button(doc, "History")).toBeTruthy();
+    expect(button(doc, "Edit")).toBeUndefined();
+  });
+
+  it("pillar rows with a record id get History too", async () => {
+    const { el } = setup({ getCoverage: vi.fn(async () => coverage()) });
+    await flush();
+    const first = /** @type {HTMLElement} */ (el.querySelector(".knowledge-pillars tbody tr"));
+    expect(button(first, "History")).toBeTruthy();
+  });
+});
+
+describe("internal BeDeveloped workspace", () => {
+  it("is offered after the clients, and has no archive control", async () => {
+    const { el, deps } = setup({
+      getCoverage: vi.fn(async () => ({ status: "current", pillars: [], documents: [DOC] })),
+    });
+    const select = /** @type {HTMLSelectElement} */ (el.querySelector("#knowledge-client"));
+    expect([...select.options].map((o) => o.textContent)).toEqual([
+      "Northwind Analytics",
+      "Bluefin Legal",
+      "BeDeveloped (internal)",
+    ]);
+    select.value = INTERNAL_ORG_ID;
+    select.dispatchEvent(new Event("change"));
+    await flush();
+    expect(deps.getCoverage).toHaveBeenLastCalledWith({ orgId: INTERNAL_ORG_ID });
+    expect(button(el, "Archive knowledge")).toBeUndefined();
+  });
+
+  it("is not offered when there are no client orgs yet", () => {
+    const { el } = setup({ orgs: [] });
+    expect(el.textContent).toMatch(/Create an organisation first/);
+  });
+});
+
+describe("help", () => {
+  it("has a ? button for the admin guide and cheat sheet", () => {
+    const { el } = setup();
+    const help = /** @type {HTMLButtonElement} */ (el.querySelector(".help-btn"));
+    expect(help.textContent).toBe("?");
+    expect(help.getAttribute("aria-label")).toBe("Help: client knowledge agent");
   });
 });

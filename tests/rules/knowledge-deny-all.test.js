@@ -12,13 +12,31 @@ import { initRulesEnv, asUser, ROLES, assertFails } from "./setup.js";
 
 let testEnv;
 
+// Scope-gaps build (11 Dec 2026) adds: the tag library, stored weekly
+// reports, the report settings, the Trigger Email queue, the internal
+// BeDeveloped workspace and superseded (earlier-version) chunks.
 const DOCS = [
   "knowledgeRecords/orgA__1",
   "knowledgeChunks/orgA__1__0",
   "knowledgeUploads/up1",
   "knowledgeQueries/q1",
   "knowledgeConfig/access",
+  "knowledgeConfig/reports",
+  "knowledgeTags/tag1",
+  "knowledgeReports/2026-11-09",
+  "mail/m1",
+  "knowledgeRecords/_bedeveloped_internal__doc__playbook",
+  "knowledgeChunks/superseded1",
 ];
+
+/** Seed data per path; the rest get the default. */
+const SEED = {
+  "knowledgeRecords/_bedeveloped_internal__doc__playbook": {
+    orgId: "_bedeveloped_internal",
+    text: "seed",
+  },
+  "knowledgeChunks/superseded1": { orgId: "orgA", status: "superseded", text: "seed" },
+};
 const OPS = ["read", "list", "create", "update", "delete"];
 
 beforeAll(async () => {
@@ -29,7 +47,7 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    for (const p of DOCS) await setDoc(doc(db, p), { orgId: "orgA", text: "seed" });
+    for (const p of DOCS) await setDoc(doc(db, p), SEED[p] ?? { orgId: "orgA", text: "seed" });
   });
 });
 

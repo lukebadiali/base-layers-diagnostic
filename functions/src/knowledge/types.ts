@@ -9,11 +9,18 @@
 
 export type PillarKey = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "review";
 
-export type DocumentType = "session_form" | "pillar_document" | "review" | "delivery_framework";
+export type DocumentType = "session_form" | "pillar_document" | "review" | "delivery_framework" | "document";
+
+/** What an upload is: Luke's Session Capture Form, or any other document (scope gaps, 27 Oct call). */
+export type IngestKind = "session_form" | "document";
 
 export type AgreedStatus = "yes" | "no" | "pending" | "unspecified";
 
-export type KnowledgeStatus = "current" | "archived";
+/**
+ * "superseded": a chunk from an earlier version of a record, kept for history
+ * (23 Oct call). Only chunks are ever superseded; records are current or archived.
+ */
+export type KnowledgeStatus = "current" | "archived" | "superseded";
 
 /** What the parser reads from a Session Capture Form. Actions are not read. */
 export interface ParsedForm {
@@ -67,9 +74,11 @@ export interface UploadMeta {
   /** ISO timestamp. */
   uploadedAt: string;
   sourceFileName: string;
+  /** The knowledgeUploads row for this upload; names the version it creates. */
+  uploadId?: string;
 }
 
-export type ChunkKind = "session" | "overview" | "discussion" | "recommendation" | "next_session";
+export type ChunkKind = "session" | "overview" | "discussion" | "recommendation" | "next_session" | "document";
 
 export interface Chunk {
   kind: ChunkKind;
@@ -229,3 +238,30 @@ export const BEDEVELOPED_STAFF = ["Luke Badiali", "George Berrington"];
 export const EMBEDDING_DIMENSIONS = 1536;
 export const CHUNKS_COLLECTION = "knowledgeChunks";
 export const RECORDS_COLLECTION = "knowledgeRecords";
+
+export const TAGS_COLLECTION = "knowledgeTags";
+export const REPORTS_COLLECTION = "knowledgeReports";
+/** Firebase "Trigger Email" extension queue: { to, message: { subject, text, html } }. */
+export const MAIL_COLLECTION = "mail";
+
+/**
+ * Reserved orgId for BeDeveloped's own delivery material (27 Oct call). Never a
+ * real org (there is no orgs/ document for it). Staff only: clients can never
+ * ask it, and it is never part of a staff question across all clients.
+ */
+export const INTERNAL_ORG_ID = "_bedeveloped_internal";
+export const INTERNAL_ORG_NAME = "BeDeveloped (internal)";
+
+/** One upload of a record. The newest has no supersededAt. */
+export interface KnowledgeVersion {
+  uploadId: string;
+  sourceFileName: string;
+  sessionDate?: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  chunkCount: number;
+  supersededAt?: string;
+}
+
+/** Custom tag values found in one record: { [tagName]: values }. */
+export type CustomTagValues = Record<string, string[]>;

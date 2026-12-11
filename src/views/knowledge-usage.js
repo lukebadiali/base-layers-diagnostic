@@ -8,6 +8,11 @@
 // the last 30 days (the default), last calendar month, or any custom range;
 // the server (knowledgeUsageReport) builds the report from the question and
 // upload logs. Both tables download as CSV.
+//
+// Weekly email (contract section 6): every Monday the server stores the past
+// week's report (knowledgeReports) and, when switched on, emails it. Staff
+// see the settings and the stored reports; only admins change the settings.
+// A stored report opens in the same renderer as a report made here.
 import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
 
@@ -31,6 +36,41 @@ import { pendingButton } from "../ui/pending-button.js";
 
 /** Rows shown on the page; the CSV has every question the report holds. */
 export const SHOWN_QUESTIONS = 100;
+/** The server's cap on weekly-email recipients. */
+export const MAX_RECIPIENTS = 20;
+/** Stored weekly reports listed (the server allows up to 26). */
+export const WEEKLY_REPORTS_SHOWN = 12;
+
+/**
+ * Recipients typed as a list (commas, semicolons, spaces or new lines),
+ * cleaned up: trimmed, lower-cased, no repeats.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function parseRecipients(text) {
+  /** @type {string[]} */
+  const out = [];
+  for (const raw of text.split(/[\s,;]+/)) {
+    const e = raw.trim().toLowerCase();
+    if (e && !out.includes(e)) out.push(e);
+  }
+  return out;
+}
+
+/**
+ * A problem with the weekly email settings, or null. Mirrors the server.
+ * @param {boolean} weeklyEmail
+ * @param {string[]} recipients
+ * @returns {string | null}
+ */
+export function recipientsProblem(weeklyEmail, recipients) {
+  const bad = recipients.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if (bad.length) return `Not an email address: ${bad.join(", ")}.`;
+  if (recipients.length > MAX_RECIPIENTS) return `At most ${MAX_RECIPIENTS} recipients.`;
+  if (weeklyEmail && !recipients.length)
+    return "Add at least one recipient, or switch the email off.";
+  return null;
+}
 
 /** @param {Date} d */
 function ymd(d) {
@@ -177,6 +217,12 @@ function download(name, text) {
 /**
  * @param {{
  *   getReport: (input: { from: string, to: string }) => Promise<UsageReport>,
+ *   getReportSettings?: () => Promise<import("../cloud/knowledge.js").ReportSettings>,
+ *   setReportSettings?: (input: import("../cloud/knowledge.js").ReportSettings) =>
+ *     Promise<import("../cloud/knowledge.js").ReportSettings | unknown>,
+ *   listWeeklyReports?: (input: { limit?: number }) => Promise<import("../cloud/knowledge.js").WeeklyReportRow[]>,
+ *   getWeeklyReport?: (input: { id: string }) => Promise<import("../cloud/knowledge.js").StoredWeeklyReport>,
+ *   isAdmin?: boolean,
  *   now?: () => Date,
  *   download?: (name: string, text: string) => void,
  *   h?: typeof defaultH,
@@ -491,6 +537,160 @@ export function createKnowledgeUsageReport(deps) {
     out.replaceChildren(...parts);
   }
 
+  // ── Past weekly reports ──────────────────────────────────────────────
+  const weeklyBox = h("div", { class: "usage-weekly-list" });
+  async function loadWeeklyReports() {
+    if (!deps.listWeeklyReports) return;
+    weeklyBox.replaceChildren(h("p", { class: "muted-paragraph" }, "Loading past reports…"));
+    try {
+      const rows = await deps.listWeeklyReports({ limit: WEEKLY_REPORTS_SHOWN });
+      if (!rows.length) {
+        weeklyBox.replaceChildren(
+          h(
+            "p",
+            { class: "muted-paragraph" },
+            "No weekly reports yet. The first is made on the coming Monday at 08:00.",
+          ),
+        );
+        return;
+      }
+      weeklyBox.replaceChildren(
+        table(
+          ["Week", "Client questions", "Created", "Emailed to", ""],
+          rows.map((w) => {
+            const openBtn = /** @type {HTMLButtonElement} */ (
+              h("button", { class: "btn secondary sm", type: "button" }, "Open")
+            );
+            openBtn.addEventListener("click", () => void openWeekly(w.id, openBtn));
+            return [
+              `${dayLabel(w.from)} to ${dayLabel(w.to)}`,
+              typeof w.totals?.clientQuestions === "number" ? w.totals.clientQuestions : "—",
+              w.createdAt ? whenLabel(w.createdAt) : "—",
+              w.emailedTo?.length ? w.emailedTo.join(", ") : "Not emailed",
+              openBtn,
+            ];
+          }),
+        ),
+      );
+    } catch (err) {
+      const text = err instanceof Error && err.message ? ` ${err.message}` : "";
+      weeklyBox.replaceChildren(
+        h("p", { class: "auth-error" }, `Couldn't load past reports.${text}`),
+      );
+    }
+  }
+
+  /**
+   * @param {string} id
+   * @param {HTMLButtonElement} btn
+   */
+  async function openWeekly(id, btn) {
+    if (!deps.getWeeklyReport) return;
+    const p = pendingButton(btn, "Opening…");
+    p.start();
+    try {
+      const stored = await deps.getWeeklyReport({ id });
+      msg.replaceChildren();
+      render(stored.report);
+      out.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    } catch (err) {
+      const text = err instanceof Error && err.message ? ` ${err.message}` : "";
+      msg.replaceChildren(h("div", { class: "auth-error" }, `Couldn't open that report.${text}`));
+    } finally {
+      p.stop();
+    }
+  }
+
+  // ── Weekly email settings ────────────────────────────────────────────
+  const settingsBox = h("div", { class: "usage-weekly-settings" });
+  async function loadSettings() {
+    if (!deps.getReportSettings) return;
+    settingsBox.replaceChildren(h("p", { class: "muted-paragraph" }, "Loading settings…"));
+    try {
+      renderSettings(await deps.getReportSettings());
+    } catch (err) {
+      const text = err instanceof Error && err.message ? ` ${err.message}` : "";
+      settingsBox.replaceChildren(
+        h("p", { class: "auth-error" }, `Couldn't load the weekly email settings.${text}`),
+      );
+    }
+  }
+
+  /** @param {import("../cloud/knowledge.js").ReportSettings} current */
+  function renderSettings(current) {
+    const admin = !!deps.isAdmin && !!deps.setReportSettings;
+    const toggle = /** @type {HTMLInputElement} */ (
+      h("input", { type: "checkbox", id: "usage-weekly-email", disabled: !admin })
+    );
+    toggle.checked = !!current?.weeklyEmail;
+    const recipients = /** @type {HTMLTextAreaElement} */ (
+      h("textarea", {
+        id: "usage-weekly-recipients",
+        class: "knowledge-question usage-recipients",
+        rows: "2",
+        disabled: !admin,
+        placeholder: "name@bedeveloped.com, other@bedeveloped.com",
+        "aria-label": "Recipients",
+      })
+    );
+    recipients.value = (current?.recipients ?? []).join(", ");
+    const settingsMsg = h("div", { class: "knowledge-msg", role: "status" });
+    /** @type {Array<HTMLElement | null>} */
+    const kids = [
+      h("label", { class: "knowledge-scope", for: "usage-weekly-email" }, [
+        toggle,
+        " Email the weekly report every Monday at 08:00 (UK time)",
+      ]),
+      h("label", { class: "settings-form-label", for: "usage-weekly-recipients" }, [
+        `Recipients (up to ${MAX_RECIPIENTS})`,
+      ]),
+      recipients,
+    ];
+    if (admin) {
+      const save = /** @type {HTMLButtonElement} */ (
+        h("button", { class: "btn sm", type: "button" }, "Save email settings")
+      );
+      const pending = pendingButton(save, "Saving…");
+      save.addEventListener("click", async () => {
+        const list = parseRecipients(recipients.value);
+        const problem = recipientsProblem(toggle.checked, list);
+        if (problem) {
+          settingsMsg.replaceChildren(h("div", { class: "auth-error" }, problem));
+          return;
+        }
+        pending.start();
+        try {
+          await /** @type {NonNullable<typeof deps.setReportSettings>} */ (deps.setReportSettings)({
+            weeklyEmail: toggle.checked,
+            recipients: list,
+          });
+          recipients.value = list.join(", ");
+          settingsMsg.replaceChildren(
+            h(
+              "div",
+              { class: "knowledge-ok" },
+              toggle.checked
+                ? `Saved. The weekly report goes to ${list.length} ${list.length === 1 ? "person" : "people"}.`
+                : "Saved. The weekly report is stored but not emailed.",
+            ),
+          );
+        } catch (err) {
+          const text = err instanceof Error && err.message ? ` ${err.message}` : "";
+          settingsMsg.replaceChildren(
+            h("div", { class: "auth-error" }, `Couldn't save the settings.${text}`),
+          );
+        } finally {
+          pending.stop();
+        }
+      });
+      kids.push(h("div", { class: "row" }, [save]));
+    } else {
+      kids.push(h("p", { class: "knowledge-hint" }, "Only an admin can change the weekly email."));
+    }
+    kids.push(settingsMsg);
+    settingsBox.replaceChildren(...kids.filter((k) => k !== null));
+  }
+
   root.append(
     h(
       "p",
@@ -506,5 +706,15 @@ export function createKnowledgeUsageReport(deps) {
     msg,
     out,
   );
+  if (deps.getReportSettings || deps.listWeeklyReports) {
+    root.append(
+      h("h3", {}, "Weekly email"),
+      settingsBox,
+      h("h3", {}, "Past weekly reports"),
+      weeklyBox,
+    );
+    void loadSettings();
+    void loadWeeklyReports();
+  }
   return root;
 }

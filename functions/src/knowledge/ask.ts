@@ -5,9 +5,9 @@
 import type { Firestore } from "firebase-admin/firestore";
 import type { AnswerFormat, Answerer, Turn } from "./answer";
 import type { Embedder } from "./embedder";
-import { rerankByKeywords, searchKnowledge, type SearchHit } from "./retrieve";
-import { coveredPillars, orgsWithKnowledge } from "./store";
-import type { PillarKey } from "./types";
+import { MAX_SUPERSEDED_HITS, rerankByKeywords, searchKnowledge, type SearchHit } from "./retrieve";
+import { liveKnowledge, orgsWithKnowledge } from "./store";
+import { INTERNAL_ORG_ID, type PillarKey } from "./types";
 
 export interface AskDeps {
   db: Firestore;
@@ -25,12 +25,21 @@ export interface AskInput {
   includeSources?: boolean;
   /** Earlier turns of this conversation, oldest first. See standaloneQuestion. */
   history?: Turn[];
+  /**
+   * Staff only (the handler checks the role). Asking the internal BeDeveloped
+   * workspace (orgId INTERNAL_ORG_ID) requires it; askKnowledge refuses that
+   * workspace otherwise, as a second line behind the handler.
+   */
+  staff?: boolean;
 }
 
 export interface AskSource {
   /** Cross-client staff questions only: which client this session belongs to. */
   clientName?: string;
-  pillar: PillarKey;
+  /** null for a document uploaded without a pillar. */
+  pillar: PillarKey | null;
+  /** "document" when the source is a general document; sessionName is then its title. */
+  kind?: "document";
   sessionName: string;
   sessionDate: string;
 }
@@ -81,9 +90,13 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
   const question = input.question.trim();
   if (!question) throw new Error("question is required");
 
-  const covered = await coveredPillars(deps.db, input.orgId);
+  const internal = input.orgId === INTERNAL_ORG_ID;
+  if (internal && !input.staff) throw new Error("The internal workspace is for BeDeveloped staff only");
+
+  const live = await liveKnowledge(deps.db, input.orgId);
+  const covered = live.pillars;
   const pillarMissing = input.pillar !== undefined && !covered.includes(input.pillar);
-  if (!covered.length || pillarMissing) {
+  if (!live.any || pillarMissing) {
     return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
   }
 
@@ -94,9 +107,11 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     query,
     pillar: input.pillar,
     limit: RETRIEVE_LIMIT,
+    // Earlier versions, labelled; the prompt says the current position wins.
+    superseded: MAX_SUPERSEDED_HITS,
   });
   const rewritten = query !== question ? { standaloneQuestion: query } : {};
-  if (!hits.length) {
+  if (!hits.some((h) => h.supersededAt === undefined)) {
     return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "", ...rewritten };
   }
 
@@ -108,6 +123,7 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     hits,
     coveredPillars: covered,
     format: input.format ?? "bullets",
+    ...(internal ? { scope: "internal" as const } : {}),
     ...(history.length ? { history } : {}),
   });
 
@@ -120,14 +136,25 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     ...rewritten,
   };
   if (input.includeSources && answered) {
+    // Sources name the current material only; earlier versions are history, not sources.
     const seen = new Map<string, AskSource>();
-    for (const h of hits) {
+    for (const h of hits.filter((x) => x.supersededAt === undefined)) {
       const key = `${h.pillar}|${h.sessionDate}|${h.sessionName}`;
-      if (!seen.has(key)) seen.set(key, { pillar: h.pillar, sessionName: h.sessionName, sessionDate: h.sessionDate });
+      if (!seen.has(key)) seen.set(key, sourceOf(h));
     }
     result.sources = [...seen.values()];
   }
   return result;
+}
+
+function sourceOf(h: SearchHit): AskSource {
+  return {
+    ...(h.clientName ? { clientName: h.clientName } : {}),
+    pillar: h.pillar,
+    ...(h.documentType === "document" ? { kind: "document" as const } : {}),
+    sessionName: h.sessionName,
+    sessionDate: h.sessionDate,
+  };
 }
 
 /** Per client, then overall, for staff questions across every client. */
@@ -150,7 +177,8 @@ export interface AskAllInput {
 export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promise<AskResult> {
   const question = input.question.trim();
   if (!question) throw new Error("question is required");
-  const orgIds = await orgsWithKnowledge(deps.db);
+  // orgsWithKnowledge never returns the internal workspace; filtered again here.
+  const orgIds = (await orgsWithKnowledge(deps.db)).filter((o) => o !== INTERNAL_ORG_ID);
   if (!orgIds.length) return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
   const history = input.history ?? [];
   const query = await standaloneQuestion(deps.answerer, {
@@ -202,14 +230,7 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
     const seen = new Map<string, AskSource>();
     for (const h of hits) {
       const key = `${h.clientName}|${h.pillar}|${h.sessionDate}|${h.sessionName}`;
-      if (!seen.has(key)) {
-        seen.set(key, {
-          clientName: h.clientName,
-          pillar: h.pillar,
-          sessionName: h.sessionName,
-          sessionDate: h.sessionDate,
-        });
-      }
+      if (!seen.has(key)) seen.set(key, sourceOf(h));
     }
     result.sources = [...seen.values()];
   }

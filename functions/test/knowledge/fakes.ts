@@ -5,9 +5,10 @@
 import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import type { Answerer, AnswerInput, RewriteInput } from "../../src/knowledge/answer";
-import type { Describer } from "../../src/knowledge/describer";
+import type { Describer, DocumentInput } from "../../src/knowledge/describer";
+import type { CustomTagDef } from "../../src/knowledge/tags";
 import type { Embedder } from "../../src/knowledge/embedder";
-import { EMBEDDING_DIMENSIONS, type Description, type ParsedForm } from "../../src/knowledge/types";
+import { EMBEDDING_DIMENSIONS, type CustomTagValues, type Description, type ParsedForm } from "../../src/knowledge/types";
 
 type Data = Record<string, unknown>;
 type Filter = { field: string; op: string; value: unknown };
@@ -118,6 +119,12 @@ export class FakeFirestore {
     const tx = {
       get: (q: { get(): Promise<unknown> }) => q.get(),
       set: (ref: { _collection: string; id: string }, data: Data) => ops.push(() => this.col(ref._collection).set(ref.id, data)),
+      update: (ref: { _collection: string; id: string }, data: Data) =>
+        ops.push(() => {
+          const cur = this.col(ref._collection).get(ref.id);
+          if (!cur) throw new Error(`No document to update: ${ref._collection}/${ref.id}`);
+          this.col(ref._collection).set(ref.id, { ...cur, ...data });
+        }),
       delete: (ref: { _collection: string; id: string }) => ops.push(() => this.col(ref._collection).delete(ref.id)),
     };
     const out = await fn(tx);
@@ -159,13 +166,56 @@ export function hashingEmbedder(): Embedder & { calls: string[][] } {
   };
 }
 
-export function stubDescriber(overrides: Partial<Description> = {}): Describer & { seen: ParsedForm[] } {
+export type StubDescriber = Describer & {
+  seen: ParsedForm[];
+  docs: DocumentInput[];
+  /** Custom tags passed with each call, in order. */
+  tagCalls: Array<CustomTagDef[] | undefined>;
+  /** Values the stub "finds" for custom tags (only those passed in are returned). */
+  customValues: CustomTagValues;
+};
+
+export function stubDescriber(overrides: Partial<Description> = {}): StubDescriber {
   const seen: ParsedForm[] = [];
-  return {
+  const docs: DocumentInput[] = [];
+  const tagCalls: Array<CustomTagDef[] | undefined> = [];
+  const found = (tags?: CustomTagDef[]): { customTags?: CustomTagValues } => {
+    const out: CustomTagValues = {};
+    for (const t of tags ?? []) if (d.customValues[t.name]) out[t.name] = d.customValues[t.name];
+    return Object.keys(out).length ? { customTags: out } : {};
+  };
+  const d: StubDescriber = {
     model: "test-stub",
     seen,
-    async describe(form) {
+    docs,
+    tagCalls,
+    customValues: {},
+    async describeDocument(doc, tags) {
+      docs.push(doc);
+      tagCalls.push(tags);
+      const description: Description = {
+        jobTitles: [],
+        targetOrganisations: [],
+        competitors: [],
+        positionChanges: [],
+        proofPoints: [],
+        mainPoints: [`About ${doc.title}`],
+        keyTakeaways: [],
+        commonThemes: [],
+        keyDecisions: [],
+        pillarKeyPoints: [],
+        topicAreaKeyPoints: [],
+        openQuestions: [],
+        clientContext: "",
+        discussion: [],
+        recommendationAreas: [],
+        ...overrides,
+      };
+      return { description, provider: "test-provider", ...found(tags) };
+    },
+    async describe(form, tags) {
       seen.push(form);
+      tagCalls.push(tags);
       const description: Description = {
         jobTitles: [],
         targetOrganisations: [],
@@ -184,9 +234,10 @@ export function stubDescriber(overrides: Partial<Description> = {}): Describer &
         recommendationAreas: [],
         ...overrides,
       };
-      return { description, provider: "test-provider" };
+      return { description, provider: "test-provider", ...found(tags) };
     },
   };
+  return d;
 }
 
 /**

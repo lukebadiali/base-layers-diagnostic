@@ -13,15 +13,28 @@ import { HttpsError } from "firebase-functions/v2/https";
 import type { Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { validateInput } from "../util/zod-helpers.js";
+import { CONFIG_COLLECTION, readClientAccess } from "./config";
 import type { Answerer, Turn } from "./answer";
 import { askAcrossClients, askKnowledge, type AskResult } from "./ask";
 import type { Describer } from "./describer";
+import { cleanTitle, EditError, listVersions, updateDocument, type RecordView } from "./edit";
 import type { Embedder } from "./embedder";
+import { extensionOf } from "./extract";
 import { FormError } from "./form";
-import { ingestSessionForm, type IngestResult } from "./ingest";
+import { ingestDocument, ingestSessionForm, type IngestResult } from "./ingest";
 import { ALL_CLIENTS_ORG, finishUpload, listUploads, logQuery, startUpload, type UploadRow } from "./logs";
+import {
+  getWeeklyReport,
+  listWeeklyReports,
+  MAX_RECIPIENTS,
+  readReportSettings,
+  writeReportSettings,
+  type ReportSettings,
+  type WeeklyReportRow,
+} from "./reports";
 import { orgCoverage, setOrgKnowledgeStatus, type OrgCoverage } from "./store";
-import type { PillarKey } from "./types";
+import { activeCustomTags, listTags, setTagStatus, TagError, upsertTag, type Tag } from "./tags";
+import { INTERNAL_ORG_ID, INTERNAL_ORG_NAME, type KnowledgeVersion, type PillarKey } from "./types";
 import { daysBetween, loadUsageReport, MAX_RANGE_DAYS, type UsageReport } from "./usage";
 
 export interface Caller {
@@ -60,16 +73,8 @@ export function callerFromAuth(auth: { uid?: string; token?: Record<string, unkn
   };
 }
 
-/**
- * Release switch for clients: knowledgeConfig/access { clientAccess: true }.
- * Server-only (no rules match), so only an admin with project access can flip
- * it, and releasing the agent to clients needs no redeploy. Missing = off.
- */
-export const CONFIG_COLLECTION = "knowledgeConfig";
-export async function readClientAccess(db: Firestore): Promise<boolean> {
-  const snap = await db.collection(CONFIG_COLLECTION).doc("access").get();
-  return snap.exists && snap.get("clientAccess") === true;
-}
+// Release switch for clients (knowledgeConfig/access); see config.ts.
+export { CONFIG_COLLECTION, readClientAccess };
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const PILLARS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "review"] as const;
 
@@ -79,7 +84,9 @@ function requireStaff(caller: Caller | null): Caller {
   return caller;
 }
 
+/** The client's display name, from orgs/{orgId}; the internal workspace has no org document. */
 async function clientNameFor(db: Firestore, orgId: string): Promise<string> {
+  if (orgId === INTERNAL_ORG_ID) return INTERNAL_ORG_NAME;
   const snap = await db.collection("orgs").doc(orgId).get();
   const name = snap.exists ? (snap.get("name") as unknown) : undefined;
   if (typeof name !== "string" || !name.trim()) throw new HttpsError("not-found", "Organisation not found");
@@ -88,15 +95,32 @@ async function clientNameFor(db: Firestore, orgId: string): Promise<string> {
 
 // ── Ingest ────────────────────────────────────────────────────────────────
 
-const IngestInput = z.object({
-  orgId: z.string().min(1).max(128),
-  fileName: z
-    .string()
-    .min(1)
-    .max(200)
-    .refine((n) => n.toLowerCase().endsWith(".docx"), "must be a .docx file"),
-  fileBase64: z.string().min(1),
-});
+const IngestInput = z
+  .object({
+    orgId: z.string().min(1).max(128),
+    fileName: z.string().min(1).max(200),
+    fileBase64: z.string().min(1),
+    /** Omitted = a Session Capture Form, as before the scope-gaps build. */
+    kind: z.enum(["session_form", "document"]).optional(),
+    /** Documents: the title the record is kept under; the same title replaces it. Defaults to the file name. */
+    title: z.string().min(1).max(200).optional(),
+    pillar: z.enum(PILLARS).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if ((v.kind ?? "session_form") === "session_form") {
+      if (!v.fileName.toLowerCase().endsWith(".docx")) ctx.addIssue({ code: "custom", path: ["fileName"], message: "must be a .docx file" });
+      if (v.title !== undefined || v.pillar !== undefined) {
+        ctx.addIssue({ code: "custom", path: ["kind"], message: "title and pillar are for documents; a form carries its own" });
+      }
+    } else if (!extensionOf(v.fileName)) {
+      ctx.addIssue({ code: "custom", path: ["fileName"], message: "must be a .docx, .pdf, .txt or .md file" });
+    }
+  });
+
+/** "Pillar 1 notes.pdf" -> "Pillar 1 notes". */
+function titleFromFileName(fileName: string): string {
+  return fileName.replace(/\.[a-z0-9]+$/i, "");
+}
 
 export async function handleIngest(
   deps: HandlerDeps,
@@ -105,12 +129,24 @@ export async function handleIngest(
 ): Promise<IngestResult & { uploadId: string }> {
   const who = requireStaff(caller);
   const input = validateInput(IngestInput, data ?? {});
+  const kind = input.kind ?? "session_form";
   const file = Buffer.from(input.fileBase64, "base64");
   if (file.length === 0 || file.length > MAX_UPLOAD_BYTES) {
-    throw new HttpsError("invalid-argument", "File must be a .docx under 5 MB");
+    throw new HttpsError("invalid-argument", kind === "document" ? "File must be under 5 MB" : "File must be a .docx under 5 MB");
   }
   // .docx is a zip; anything else is rejected before it reaches the parser.
-  if (file[0] !== 0x50 || file[1] !== 0x4b) throw new HttpsError("invalid-argument", "File is not a .docx document");
+  // Documents are checked by their own type in extract.ts.
+  if (kind === "session_form" && (file[0] !== 0x50 || file[1] !== 0x4b)) {
+    throw new HttpsError("invalid-argument", "File is not a .docx document");
+  }
+  let title = "";
+  if (kind === "document") {
+    try {
+      title = cleanTitle(input.title ?? titleFromFileName(input.fileName));
+    } catch (err) {
+      throw new HttpsError("invalid-argument", err instanceof Error ? err.message : "Invalid title");
+    }
+  }
 
   const clientName = await clientNameFor(deps.db, input.orgId);
   // An archived client stays archived as a whole: a new upload would bring one
@@ -128,20 +164,29 @@ export async function handleIngest(
   });
 
   try {
-    const result = await ingestSessionForm(deps, file, {
+    const meta = {
       orgId: input.orgId,
       clientName,
-      documentType: "session_form",
+      documentType: kind === "document" ? ("document" as const) : ("session_form" as const),
       uploadedBy: who.uid,
       uploadedAt: startedAt,
       sourceFileName: input.fileName,
-    });
+      uploadId,
+    };
+    const ingestDeps = { ...deps, customTags: await activeCustomTags(deps.db) };
+    const result =
+      kind === "document"
+        ? await ingestDocument(ingestDeps, file, meta, { title, ...(input.pillar ? { pillar: input.pillar } : {}) })
+        : await ingestSessionForm(ingestDeps, file, meta);
     await finishUpload(deps.db, uploadId, {
       status: "succeeded",
       pillar: result.pillar,
       sessionDate: result.sessionDate,
       chunks: result.chunks,
       replacedChunks: result.replacedChunks,
+      kind: result.kind,
+      recordId: result.recordId,
+      ...(result.title ? { title: result.title } : {}),
     });
     return { ...result, uploadId };
   } catch (err) {
@@ -206,6 +251,8 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
   } else {
     throw new HttpsError("permission-denied", "Not permitted");
   }
+  // The internal BeDeveloped workspace is staff only, whatever a token says.
+  if (orgId === INTERNAL_ORG_ID && !staff) throw new HttpsError("permission-denied", "Not your organisation");
 
   const clientName = await clientNameFor(deps.db, orgId);
   const started = Date.now();
@@ -221,6 +268,7 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
       format: input.format,
       includeSources: staff,
       history,
+      staff,
     });
     await logQuery(deps.db, {
       ...base,
@@ -370,4 +418,100 @@ export async function handleUsageReport(
     clientAccess: await readClientAccess(deps.db),
     now: deps.now?.() ?? new Date(),
   });
+}
+
+// ── knowledgeAdmin: tags, edits, versions, weekly report settings ─────────
+
+const id = z.string().min(1).max(300);
+const tagValues = z.record(z.string().min(1).max(60), z.array(z.string().max(200)).max(20));
+const isoDayId = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD");
+
+const AdminInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("listTags") }),
+  z.object({ action: z.literal("upsertTag"), id: id.optional(), name: z.string().min(1).max(200), description: z.string().min(1).max(2000) }),
+  z.object({ action: z.literal("setTagStatus"), id, status: z.enum(["active", "retired"]) }),
+  z.object({
+    action: z.literal("updateDocument"),
+    recordId: id,
+    title: z.string().min(1).max(400).optional(),
+    customTags: tagValues.optional(),
+  }),
+  z.object({ action: z.literal("listVersions"), recordId: id }),
+  z.object({ action: z.literal("getReportSettings") }),
+  z.object({
+    action: z.literal("setReportSettings"),
+    weeklyEmail: z.boolean(),
+    recipients: z.array(z.string().trim().max(254).pipe(z.email())).max(MAX_RECIPIENTS),
+  }),
+  z.object({ action: z.literal("listWeeklyReports"), limit: z.number().int().min(1).max(26).optional() }),
+  z.object({ action: z.literal("getWeeklyReport"), id: isoDayId }),
+]);
+
+const ADMIN_WRITES = new Set(["upsertTag", "setTagStatus", "updateDocument", "setReportSettings"]);
+
+export type AdminDeps = Pick<HandlerDeps, "db" | "embedder" | "now">;
+
+export type AdminResult =
+  | { tags: Tag[] }
+  | { tag: Tag }
+  | { record: RecordView }
+  | { versions: KnowledgeVersion[] }
+  | ReportSettings
+  | { reports: WeeklyReportRow[] }
+  | Awaited<ReturnType<typeof getWeeklyReport>>;
+
+function asHttps(err: unknown): never {
+  if (err instanceof TagError || err instanceof EditError) throw new HttpsError(err.code, err.message);
+  throw err;
+}
+
+/**
+ * The one new callable of the scope-gaps build. Every action needs BeDeveloped
+ * staff; actions that change anything need role admin. Clients never pass.
+ */
+export async function handleAdmin(deps: AdminDeps, caller: Caller | null, data: unknown): Promise<AdminResult> {
+  const who = requireStaff(caller);
+  const action = (data as { action?: unknown } | null)?.action;
+  if (typeof action === "string" && ADMIN_WRITES.has(action) && who.role !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only");
+  }
+  const input = validateInput(AdminInput, data ?? {});
+  const now = (deps.now?.() ?? new Date()).toISOString();
+  try {
+    switch (input.action) {
+      case "listTags":
+        return { tags: await listTags(deps.db) };
+      case "upsertTag":
+        return {
+          tag: await upsertTag(deps.db, { ...(input.id ? { id: input.id } : {}), name: input.name, description: input.description, by: who.uid, now }),
+        };
+      case "setTagStatus":
+        return { tag: await setTagStatus(deps.db, { id: input.id, status: input.status, by: who.uid, now }) };
+      case "updateDocument":
+        return {
+          record: await updateDocument(deps, {
+            recordId: input.recordId,
+            ...(input.title !== undefined ? { title: input.title } : {}),
+            ...(input.customTags !== undefined ? { customTags: input.customTags } : {}),
+            by: who.uid,
+            now,
+          }),
+        };
+      case "listVersions":
+        return { versions: await listVersions(deps.db, input.recordId) };
+      case "getReportSettings":
+        return readReportSettings(deps.db);
+      case "setReportSettings":
+        return writeReportSettings(deps.db, { weeklyEmail: input.weeklyEmail, recipients: input.recipients }, who.uid, now);
+      case "listWeeklyReports":
+        return { reports: await listWeeklyReports(deps.db, input.limit ?? 12) };
+      case "getWeeklyReport": {
+        const report = await getWeeklyReport(deps.db, input.id);
+        if (!report) throw new HttpsError("not-found", "Report not found");
+        return report;
+      }
+    }
+  } catch (err) {
+    asHttps(err);
+  }
 }

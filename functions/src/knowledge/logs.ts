@@ -8,7 +8,7 @@
 //                            (requirement 11: what clients ask, for weekly usage reports)
 
 import { FieldValue, type Firestore, type Query } from "firebase-admin/firestore";
-import type { PillarKey } from "./types";
+import type { IngestKind, PillarKey } from "./types";
 
 export const UPLOADS_COLLECTION = "knowledgeUploads";
 export const QUERIES_COLLECTION = "knowledgeQueries";
@@ -26,7 +26,11 @@ export interface UploadRow {
   status: UploadStatus;
   startedAt: string;
   finishedAt?: string;
-  pillar?: PillarKey;
+  pillar?: PillarKey | null;
+  /** Set on succeeded uploads since the scope-gaps build. */
+  kind?: IngestKind;
+  recordId?: string;
+  title?: string;
   sessionDate?: string;
   chunks?: number;
   replacedChunks?: number;
@@ -46,7 +50,16 @@ export async function finishUpload(
   db: Firestore,
   id: string,
   outcome:
-    | { status: "succeeded"; pillar: PillarKey; sessionDate: string; chunks: number; replacedChunks: number }
+    | {
+        status: "succeeded";
+        pillar: PillarKey | null;
+        sessionDate: string;
+        chunks: number;
+        replacedChunks: number;
+        kind: IngestKind;
+        recordId: string;
+        title?: string;
+      }
     | { status: "failed"; error: string },
 ): Promise<void> {
   await db

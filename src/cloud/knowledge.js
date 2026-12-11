@@ -52,8 +52,9 @@ const adminCallable = httpsCallable(functions, "knowledgeAdmin", { timeout: 130_
  *   | { action: "setReportSettings", weeklyEmail: boolean, recipients: string[] }
  *   | { action: "listWeeklyReports", limit?: number }
  *   | { action: "getWeeklyReport", id: string }} KnowledgeAdminInput
+ * @typedef {{ mode: "client" | "clients" | "all" | "internal", orgs: Array<{ id: string, name: string }> }} AskResolved
  * @typedef {{ answer: string, answered: boolean, hitCount: number, model: string, provider: string,
- *   sources?: AskSource[] }} AskResult
+ *   sources?: AskSource[], resolved?: AskResolved }} AskResult
  */
 
 /**
@@ -73,10 +74,16 @@ export async function knowledgeIngest(input) {
 /**
  * Ask the agent. `history` (optional) is the conversation so far, oldest
  * first, so follow-ups can be resolved: at most 6 turns, each answer cut to
- * 2000 characters (src/views/agent-chat.js historyFor). A server without
- * history support strips it.
+ * 2000 characters (src/views/agent-store.js historyFor).
+ * The Agent page and widget send { question, history, scope: "auto",
+ * contextOrgIds } for staff (the server works out which client(s) the
+ * question is about and returns `resolved`) and { question, history } for
+ * clients (docs/client-knowledge-agent/CONVERSATIONAL-CONTRACT.md). The
+ * orgId / scope "client" | "all" / pillar forms stay for the Admin page's
+ * test question and the dashboard box; `format` is accepted and ignored.
  * @param {{ orgId?: string, question: string, pillar?: string, format?: "bullets" | "short",
- *   scope?: "client" | "all", history?: Array<{ question: string, answer: string }> }} input
+ *   scope?: "client" | "all" | "auto", contextOrgIds?: string[],
+ *   history?: Array<{ question: string, answer: string }> }} input
  * @returns {Promise<AskResult>}
  */
 export async function knowledgeAsk(input) {

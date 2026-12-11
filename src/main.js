@@ -2990,20 +2990,21 @@ import {
   // Client Knowledge Agent chat page (route "knowledge"). The router reaches
   // it only for admins in VITE_KNOWLEDGE_ADMIN=1 builds. Created once and
   // reused: the app re-renders often on live data, and rebuilding would drop
-  // the conversations and any ask in flight.
+  // the conversation and any ask in flight. No client picker: the agent works
+  // out which client(s) a question is about (CONVERSATIONAL-CONTRACT.md).
   function renderAgent(_user) {
     const frag = h("div");
     frag.appendChild(h("h1", { class: "view-title" }, "Agent"));
     const slot = h("div");
     frag.appendChild(slot);
-    const next = { orgs: loadOrgMetas(), activeOrgId: state.orgId };
     agentChatPromise ??= Promise.all([
       import("./views/agent-chat.js"),
       import("./cloud/knowledge.js"),
-    ]).then(([view, cloud]) => view.createAgentChat({ ...next, ask: cloud.knowledgeAsk }));
+    ]).then(([view, cloud]) => view.createAgentChat({ ask: cloud.knowledgeAsk }));
     void agentChatPromise.then((chat) => {
-      chat.update(next);
       slot.replaceChildren(chat);
+      // After attaching, so the globe sees it is on screen again.
+      chat.update({});
       chat.restoreFocus();
     });
     return frag;
@@ -3046,8 +3047,6 @@ import {
                 w.close({ focusLauncher: false });
                 setRoute("knowledge");
               },
-              orgs: ctx.state.orgs,
-              activeOrgId: ctx.state.activeOrgId,
               orgName: ctx.state.orgName,
             }),
           ),
@@ -3058,8 +3057,6 @@ import {
     const next = {
       mode,
       hidden: !shell || state.route === "knowledge",
-      orgs: mode === "staff" ? loadOrgMetas() : [],
-      activeOrgId: state.orgId,
       orgName: org ? org.name : "",
     };
     agentWidgetNext = next;

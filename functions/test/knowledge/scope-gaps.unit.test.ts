@@ -430,8 +430,8 @@ describe("version history", () => {
   });
 
   it("prompt pieces: the rule and label appear only when earlier versions are sent", () => {
-    expect(systemPrompt("Acme", ["1"], "short")).not.toContain("Earlier version");
-    expect(systemPrompt("Acme", ["1"], "short", false, true)).toContain(EARLIER_VERSION_RULE);
+    expect(systemPrompt("Acme", ["1"])).not.toContain("Earlier version");
+    expect(systemPrompt("Acme", ["1"], false, true)).toContain(EARLIER_VERSION_RULE);
     expect(earlierLabel({})).toBe("");
     expect(earlierLabel({ supersededAt: "2026-11-20T09:00:00.000Z" })).toBe("Earlier version (replaced 2026-11-20)\n");
   });
@@ -526,7 +526,7 @@ describe("internal BeDeveloped workspace", () => {
     const seen = answerer.seen.at(-1)!;
     expect(seen.scope).toBe("internal");
     expect(seen.clientName).toBe(INTERNAL_ORG_NAME);
-    expect(promptFor(seen)).toBe(internalSystemPrompt("bullets"));
+    expect(promptFor(seen)).toBe(internalSystemPrompt());
     expect(promptFor(seen)).toContain("internal delivery guidance for BeDeveloped staff");
     const cov = await handleCoverage(deps, internal, { orgId: INTERNAL_ORG_ID });
     expect(cov.documents).toHaveLength(1);

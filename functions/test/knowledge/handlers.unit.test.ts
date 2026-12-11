@@ -133,8 +133,15 @@ describe("handleAsk", () => {
     expect(log.question).toBe("Who is our ideal customer?");
   });
 
-  it("requires staff to name the client", async () => {
-    await expect(handleAsk(deps, admin, { question: "q" })).rejects.toMatchObject({ code: "invalid-argument" });
+  it("requires an orgId when staff pick scope client", async () => {
+    await expect(handleAsk(deps, admin, { scope: "client", question: "q" })).rejects.toMatchObject({
+      code: "invalid-argument",
+    });
+  });
+
+  it("treats a staff question with no orgId and no scope as auto (conversational contract)", async () => {
+    const r = await handleAsk(deps, admin, { question: "Who is the ideal customer?" });
+    expect(r.resolved?.mode).toBe("all");
   });
 
   it("keeps clients out until client access is switched on", async () => {

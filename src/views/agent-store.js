@@ -3,40 +3,45 @@
 // Client Knowledge Agent: the conversation store shared by the Agent page
 // (agent-chat.js) and the floating widget (agent-widget.js).
 //
-// No DOM. One thread per key (an org id, ALL for "All clients", or SELF for a
-// client asking about their own org). Both surfaces render from the same
-// threads, so a conversation started in the widget carries on in the Agent
-// page and the other way round, asks in flight included: an answer always
-// lands in the thread it was asked from. Kept in memory for the life of the
-// page (not a reload). Listeners hear about every change.
+// No DOM. Conversational contract (docs/client-knowledge-agent/
+// CONVERSATIONAL-CONTRACT.md): staff have ONE conversation (key STAFF), not
+// one per client, because the server works out which client(s) a question is
+// about; a client asking about their own org uses SELF. Both surfaces render
+// from the same threads, so a conversation started in the widget carries on
+// in the Agent page and the other way round, asks in flight included. Kept in
+// memory for the life of the page (not a reload). Listeners hear about every
+// change.
+//
+// Follow-ups: each ask sends `history` (the last HISTORY_TURNS completed
+// turns). A staff ask (scope "auto") also sends `contextOrgIds`: the org ids
+// the server resolved for the latest answer, so "and who owns that?" stays on
+// the same client(s).
 
 export const MAX_QUESTION = 500;
 export const HISTORY_TURNS = 6;
 export const HISTORY_ANSWER_CHARS = 2000;
-/** Thread key for the all-clients conversation (org ids are Firestore ids, never this). */
-export const ALL = "all";
+/** The server accepts at most this many contextOrgIds. */
+export const MAX_CONTEXT_ORGS = 5;
+/** Thread key for the one staff conversation. */
+export const STAFF = "staff";
 /** Thread key for a client asking about their own org (client mode). */
 export const SELF = "__self__";
 
 /**
  * @typedef {import("../cloud/knowledge.js").AskResult} AskResult
+ * @typedef {import("../cloud/knowledge.js").AskResolved} AskResolved
  * @typedef {{ question: string, answer: string }} HistoryTurn
- * @typedef {{ orgId?: string, scope?: "client" | "all", question: string, pillar?: string,
- *   format?: "bullets" | "short", history?: HistoryTurn[] }} AgentAskInput
- * @typedef {{ question: string, scope: "client" | "all", status: "pending" | "done" | "error",
+ * @typedef {{ question: string, scope?: "auto", history?: HistoryTurn[],
+ *   contextOrgIds?: string[] }} AgentAskInput
+ * @typedef {{ question: string, status: "pending" | "done" | "error",
  *   result?: AskResult, error?: string, errorCode?: string, askedAt?: number,
- *   answeredAt?: number }} Turn
- * @typedef {{ turns: Turn[], pending: boolean }} Thread
- * @typedef {"bullets" | "short"} AnswerFormat
+ *   answeredAt?: number, revealed?: boolean }} Turn
+ * @typedef {{ turns: Turn[], pending: boolean, contextOrgIds: string[] }} Thread
  * @typedef {{
  *   thread: (key: string) => Thread,
  *   ask: (key: string, req: AgentAskInput, ask: (input: AgentAskInput) => Promise<AskResult>) => Promise<void>,
  *   clear: (key: string) => void,
  *   subscribe: (fn: () => void) => () => void,
- *   getFormat: () => AnswerFormat,
- *   setFormat: (f: AnswerFormat) => void,
- *   setPreferredKey: (key: string | null) => void,
- *   takePreferredKey: () => string | null,
  *   reset: () => void,
  * }} AgentStore
  */
@@ -57,16 +62,29 @@ export function historyFor(turns) {
     }));
 }
 
+/**
+ * The org ids to pass back as contextOrgIds after an answer: the resolved
+ * orgs for one client, several clients or the internal workspace (at most
+ * MAX_CONTEXT_ORGS). "Across all clients" keeps no context, so a follow-up
+ * that names nobody goes back to all clients.
+ * @param {AskResolved | undefined} resolved
+ * @returns {string[] | null} null when the answer carried no resolution (keep the old context)
+ */
+export function contextFrom(resolved) {
+  if (!resolved || typeof resolved !== "object") return null;
+  if (resolved.mode === "all") return [];
+  const ids = (Array.isArray(resolved.orgs) ? resolved.orgs : [])
+    .map((o) => (o && typeof o.id === "string" ? o.id : ""))
+    .filter(Boolean);
+  return [...new Set(ids)].slice(0, MAX_CONTEXT_ORGS);
+}
+
 /** @returns {AgentStore} */
 export function createAgentStore() {
   /** @type {Map<string, Thread>} */
   let threads = new Map();
   /** @type {Set<() => void>} */
   const listeners = new Set();
-  /** @type {AnswerFormat} */
-  let format = "bullets";
-  /** @type {string | null} */
-  let preferred = null;
 
   const emit = () => listeners.forEach((fn) => fn());
 
@@ -74,7 +92,7 @@ export function createAgentStore() {
   function thread(key) {
     let t = threads.get(key);
     if (!t) {
-      t = { turns: [], pending: false };
+      t = { turns: [], pending: false, contextOrgIds: [] };
       threads.set(key, t);
     }
     return t;
@@ -87,21 +105,22 @@ export function createAgentStore() {
       if (t.pending) return;
       const history = historyFor(t.turns);
       /** @type {AgentAskInput} */
-      const full = { ...req };
+      const full = { question: req.question };
       if (history.length) full.history = history;
+      if (req.scope === "auto") {
+        full.scope = "auto";
+        if (t.contextOrgIds.length) full.contextOrgIds = [...t.contextOrgIds];
+      }
       /** @type {Turn} */
-      const turn = {
-        question: req.question,
-        scope: req.scope === "all" ? "all" : "client",
-        status: "pending",
-        askedAt: Date.now(),
-      };
+      const turn = { question: req.question, status: "pending", askedAt: Date.now() };
       t.turns.push(turn);
       t.pending = true;
       emit();
       try {
         turn.result = await ask(full);
         turn.status = "done";
+        const ctx = contextFrom(turn.result?.resolved);
+        if (ctx && threads.get(key) === t) t.contextOrgIds = ctx;
       } catch (err) {
         const e = /** @type {*} */ (err);
         turn.status = "error";
@@ -118,31 +137,15 @@ export function createAgentStore() {
       const t = thread(key);
       if (t.pending) return;
       t.turns = [];
+      t.contextOrgIds = [];
       emit();
     },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    getFormat: () => format,
-    setFormat(f) {
-      const next = f === "short" ? "short" : "bullets";
-      if (next === format) return;
-      format = next;
-      emit();
-    },
-    setPreferredKey(key) {
-      preferred = key;
-    },
-    takePreferredKey() {
-      const k = preferred;
-      preferred = null;
-      return k;
-    },
     reset() {
       threads = new Map();
-      preferred = null;
-      format = "bullets";
       emit();
     },
   };

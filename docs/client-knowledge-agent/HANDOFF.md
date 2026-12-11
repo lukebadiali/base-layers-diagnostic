@@ -140,6 +140,17 @@ The project is `bedeveloped-base-layers`:
 
 ---
 
+### Conversational agent (11 Dec 2026)
+
+Hugh's rule: talk only. The Agent tab and the floating widget have no client, pillar or format
+controls. Staff name clients in plain words; `knowledgeAsk` with `scope: "auto"` resolves them
+in code (`functions/src/knowledge/resolve.ts`): one client, several (compared), the internal
+workspace (internal / our playbook wording), or all clients; follow-ups keep the last resolved
+clients via `contextOrgIds`. Replies carry `resolved` for the "Looked at" line. Clients ignore
+all of this: their org comes from the token only. Answers: one short style, about 120 words at
+most. Look and motion follow AIBA (dot-matrix globe, word-by-word reveal) in BeDeveloped brand.
+Spec: `CONVERSATIONAL-CONTRACT.md`. Any picker description above is superseded.
+
 ## 3. Evaluation (17 Nov): how to run it and what it found
 
 ### Harness

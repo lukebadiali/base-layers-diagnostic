@@ -94,6 +94,11 @@ export interface QueryLogEntry {
   turns?: number;
   /** The rewritten question retrieval ran on; only when it differs from the question as typed. */
   standaloneQuestion?: string;
+  /** Staff questions to a restricted set of clients: the orgs searched (orgId is then the ALL_CLIENTS marker). */
+  orgIds?: string[];
+  /** Staff "auto" scope: what the question resolved to, and from where (resolve.ts). */
+  resolvedMode?: "client" | "clients" | "all" | "internal";
+  resolvedFrom?: "question" | "history" | "context" | "default";
 }
 
 export async function logQuery(db: Firestore, entry: QueryLogEntry): Promise<void> {

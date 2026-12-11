@@ -71,3 +71,49 @@ export function agentMark(extra = "") {
   span.appendChild(icon("spark"));
   return span;
 }
+
+/**
+ * The launcher's tiny globe: an outline, an equator and two meridians that
+ * turn (CSS, still under prefers-reduced-motion), with an --accent spark on
+ * an orbit. Pure SVG + classes: no script, no style attributes.
+ * @param {string} [cls]
+ * @returns {SVGSVGElement}
+ */
+export function launcherGlobe(cls = "agent-icon agent-launcher-globe") {
+  const svg = /** @type {SVGSVGElement} */ (document.createElementNS(NS, "svg"));
+  for (const [k, v] of [
+    ["viewBox", "0 0 24 24"],
+    ["width", "24"],
+    ["height", "24"],
+    ["fill", "none"],
+    ["stroke", "currentColor"],
+    ["stroke-width", "1.6"],
+    ["aria-hidden", "true"],
+    ["focusable", "false"],
+    ["class", cls],
+  ]) {
+    svg.setAttribute(k, v);
+  }
+  /**
+   * @param {string} tag
+   * @param {Record<string, string>} attrs
+   */
+  const add = (tag, attrs) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    svg.appendChild(el);
+    return el;
+  };
+  add("circle", { cx: "12", cy: "12", r: "8.5" });
+  add("path", { d: "M3.5 12h17" });
+  add("ellipse", { class: "agent-lg-meridian", cx: "12", cy: "12", rx: "4", ry: "8.5" });
+  add("ellipse", {
+    class: "agent-lg-meridian agent-lg-meridian-2",
+    cx: "12",
+    cy: "12",
+    rx: "4",
+    ry: "8.5",
+  });
+  add("circle", { class: "agent-lg-spark", cx: "12", cy: "2.2", r: "1.7", stroke: "none" });
+  return svg;
+}

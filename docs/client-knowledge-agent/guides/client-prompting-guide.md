@@ -9,7 +9,10 @@ The assistant answers questions about the sessions BeDeveloped has delivered to 
 - **Name the pillar or session if you know it.** For example, "In the Pillar 2 session, what did we agree about messaging?"
 - **Ask for what was agreed.** "What did we agree?" gives the current position.
 - **Ask what changed.** "How has our ICP changed since the first session?" brings in earlier versions.
-- **Keep it short.** A clear sentence is enough.
+- **Keep it short.** A clear sentence is enough. You do not need to choose anything first.
+- **Ask a follow-up.** "And who owns that?" carries on from the last answer.
+
+Answers are short: a direct answer first, then a few points if they help. Ask for more detail if you need it.
 
 ## Good questions
 

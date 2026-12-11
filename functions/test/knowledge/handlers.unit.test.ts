@@ -284,7 +284,7 @@ describe("readClientAccess", () => {
 
 describe("handleCoverage", () => {
   it("is none before any upload, then lists live pillars in pillar order", async () => {
-    expect(await handleCoverage(deps, internal, { orgId: "org-nw" })).toEqual({ status: "none", pillars: [] });
+    expect(await handleCoverage(deps, internal, { orgId: "org-nw" })).toEqual({ status: "none", pillars: [], documents: [] });
     await upload("org-nw", "northwind-p2.docx");
     await upload("org-nw", "northwind-p1-v2.docx");
     const c = await handleCoverage(deps, internal, { orgId: "org-nw" });

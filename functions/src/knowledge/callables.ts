@@ -6,6 +6,10 @@
 //   knowledgeSetStatus   admin archive / restore a client's knowledge
 //   knowledgeCoverage    staff read what the agent holds for a client, per pillar
 //   knowledgeUsageReport staff read a usage report over a date range (requirement 11)
+//   knowledgeAdmin       staff read / admin write: tag library, document edits, versions,
+//                        weekly report settings and stored weekly reports (scope gaps)
+//   knowledgeWeeklyReport scheduled, Mondays 08:00 Europe/London: store last week's
+//                        usage report and, when switched on, queue the email
 //   knowledgeOnOrgDelete archive (not delete) a client's knowledge when its org is deleted
 //
 // Secrets OPENAI_API_KEY (embeddings) and OPENROUTER_API_KEY (describer and
@@ -15,6 +19,7 @@
 
 import { onCall, type CallableRequest } from "firebase-functions/v2/https";
 import { onDocumentDeleted } from "firebase-functions/v2/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/logger";
 import { defineSecret } from "firebase-functions/params";
 import { initializeApp, getApps } from "firebase-admin/app";
@@ -26,6 +31,7 @@ import { openaiEmbedder } from "./embedder";
 import {
   callerFromAuth,
   handleAsk,
+  handleAdmin,
   handleCoverage,
   handleIngest,
   handleSetStatus,
@@ -35,6 +41,7 @@ import {
   type Caller,
   type HandlerDeps,
 } from "./handlers";
+import { runWeeklyReport } from "./reports";
 import { setOrgKnowledgeStatus } from "./store";
 
 if (!getApps().length) initializeApp();
@@ -109,6 +116,34 @@ export const knowledgeUsageReport = onCall(
   withSentry(async (request: CallableRequest<unknown>) =>
     handleUsageReport({ db: getFirestore() }, callerOf(request), request.data),
   ),
+);
+
+// Re-embedding after an edit needs OpenAI; nothing here calls OpenRouter.
+export const knowledgeAdmin = onCall(
+  { region: REGION, secrets: [SENTRY_DSN, OPENAI_API_KEY], memory: "512MiB", timeoutSeconds: 120 },
+  withSentry(async (request: CallableRequest<unknown>) =>
+    handleAdmin(
+      { db: getFirestore(), embedder: openaiEmbedder({ apiKey: OPENAI_API_KEY.value() }) },
+      callerOf(request),
+      request.data,
+    ),
+  ),
+);
+
+/** Requirement 11: last week's usage report, stored and (when switched on) emailed. */
+export const knowledgeWeeklyReport = onSchedule(
+  {
+    schedule: "0 8 * * 1",
+    timeZone: "Europe/London",
+    region: REGION,
+    memory: "512MiB",
+    timeoutSeconds: 300,
+    retryCount: 1,
+  },
+  async () => {
+    const result = await runWeeklyReport(getFirestore(), new Date());
+    logger.info("knowledge.weeklyReport", { ...result, emailed: result.emailedTo.length });
+  },
 );
 
 /** A deleted org loses its agent, but the knowledge is archived, not deleted, so it can come back (27 Oct call). */

@@ -120,6 +120,10 @@
         "source": "/knowledgeUsageReport",
         "function": { "functionId": "knowledgeUsageReport", "region": "europe-west2" }
       },
+      {
+        "source": "/knowledgeAdmin",
+        "function": { "functionId": "knowledgeAdmin", "region": "europe-west2" }
+      },
       { "source": "**", "destination": "/index.html" }
     ]
   },

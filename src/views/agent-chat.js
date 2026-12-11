@@ -15,10 +15,16 @@
 //
 // Follow-ups: each ask sends the last few completed turns of its thread as
 // `history`, so "and who owns that?" can be resolved. Answers still come only
-// from the client's uploaded Session Capture Forms.
+// from the client's uploaded Session Capture Forms and documents.
+//
+// Scope gaps (Dec 2026): an answer format switch (Bullets / Short, sent as
+// `format`), the internal BeDeveloped workspace as a picker option (staff
+// only; the server leaves it out of "All clients"), and a "?" that opens the
+// admin guide and the uploader cheat sheet.
 import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
-import { answerNodes } from "./knowledge-admin.js";
+import { answerNodes, INTERNAL_ORG_ID, STAFF_HELP_DOCS, withInternal } from "./knowledge-admin.js";
+import { helpButton } from "./knowledge-help.js";
 
 export const MAX_QUESTION = 500;
 export const HISTORY_TURNS = 6;
@@ -40,6 +46,18 @@ export const STARTERS_ALL = [
   "Which clients have agreed their ideal customer?",
 ];
 
+export const STARTERS_INTERNAL = [
+  "What does our delivery framework say about discovery?",
+  "Summarise our playbook for a first pillar session",
+  "What guidance do we have on pricing conversations?",
+];
+
+/** @type {Array<["bullets" | "short", string]>} */
+export const FORMAT_OPTIONS = [
+  ["bullets", "Bullets"],
+  ["short", "Short"],
+];
+
 const PILLAR_OPTIONS = [
   ["", "All pillars"],
   ...Array.from({ length: 10 }, (_, i) => [String(i + 1), `Pillar ${i + 1}`]),
@@ -50,7 +68,7 @@ const PILLAR_OPTIONS = [
  * @typedef {import("../cloud/knowledge.js").AskResult} AskResult
  * @typedef {{ question: string, answer: string }} HistoryTurn
  * @typedef {{ orgId?: string, scope?: "client" | "all", question: string, pillar?: string,
- *   history?: HistoryTurn[] }} AgentAskInput
+ *   format?: "bullets" | "short", history?: HistoryTurn[] }} AgentAskInput
  * @typedef {{ question: string, scope: "client" | "all", status: "pending" | "done" | "error",
  *   result?: AskResult, error?: string }} Turn
  * @typedef {{ turns: Turn[], pending: boolean }} Thread
@@ -96,7 +114,8 @@ export function createAgentChat(deps) {
     h("p", { class: "muted-paragraph" }, [
       h("span", { class: "badge amber" }, "Admin only"),
       " Ask the agent about any client's delivered sessions. Answers come only from uploaded" +
-        " Session Capture Forms. You see which sessions each answer drew on; clients will not.",
+        " Session Capture Forms and documents. You see which sessions each answer drew on; clients will not. ",
+      helpButton({ label: "Help: client knowledge agent", docs: STAFF_HELP_DOCS, h }),
     ]),
   );
   const card = h("div", { class: "card agent-chat-card" });
@@ -120,6 +139,18 @@ export function createAgentChat(deps) {
   const pillarField = h("div", { class: "knowledge-field agent-pillar-field" }, [
     h("label", { class: "settings-form-label", for: "agent-pillar" }, "Pillar"),
     pillarSelect,
+  ]);
+  // Answer format (requirement 8): Bullets (default) or Short, for every thread.
+  const formatSelect = /** @type {HTMLSelectElement} */ (
+    h(
+      "select",
+      { id: "agent-format", class: "knowledge-select" },
+      FORMAT_OPTIONS.map(([v, label]) => h("option", { value: v }, label)),
+    )
+  );
+  const formatField = h("div", { class: "knowledge-field agent-format-field" }, [
+    h("label", { class: "settings-form-label", for: "agent-format" }, "Answer format"),
+    formatSelect,
   ]);
   const clearBtn = /** @type {HTMLButtonElement} */ (
     h("button", { class: "btn ghost sm agent-clear", type: "button" }, "Clear conversation")
@@ -185,11 +216,14 @@ export function createAgentChat(deps) {
     const key = currentKey();
     const thread = threadFor(key);
     const all = key === ALL;
+    const internal = key === INTERNAL_ORG_ID;
     pillarField.hidden = all;
     clearBtn.disabled = thread.pending || !thread.turns.length;
     input.placeholder = all
       ? "Ask across all clients (Enter to send, Shift+Enter for a new line)"
-      : "Ask about this client (Enter to send, Shift+Enter for a new line)";
+      : internal
+        ? "Ask about BeDeveloped's internal material (Enter to send, Shift+Enter for a new line)"
+        : "Ask about this client (Enter to send, Shift+Enter for a new line)";
     if (thread.pending) pending.start();
     else pending.stop();
 
@@ -200,13 +234,15 @@ export function createAgentChat(deps) {
             "p",
             { class: "muted-paragraph" },
             all
-              ? "Ask a question across every client with live knowledge. Each point names its client."
-              : "Ask a question about this client's delivered sessions. Try one of these:",
+              ? "Ask a question across every client with live knowledge. Each point names its client. The internal workspace is not included."
+              : internal
+                ? "Ask about BeDeveloped's own delivery material. Staff only; clients never see this workspace."
+                : "Ask a question about this client's delivered sessions. Try one of these:",
           ),
           h(
             "div",
             { class: "agent-starters" },
-            (all ? STARTERS_ALL : STARTERS_CLIENT).map((q) =>
+            (all ? STARTERS_ALL : internal ? STARTERS_INTERNAL : STARTERS_CLIENT).map((q) =>
               h(
                 "button",
                 {
@@ -239,6 +275,7 @@ export function createAgentChat(deps) {
     /** @type {AgentAskInput} */
     const req = all ? { scope: "all", question } : { orgId: key, question };
     if (pillar) req.pillar = pillar;
+    req.format = formatSelect.value === "short" ? "short" : "bullets";
     if (history.length) req.history = history;
 
     /** @type {Turn} */
@@ -285,6 +322,7 @@ export function createAgentChat(deps) {
         clientSelect,
       ]),
       pillarField,
+      formatField,
       clearBtn,
     ]),
     threadBox,
@@ -304,14 +342,15 @@ export function createAgentChat(deps) {
     if (!card.contains(body)) card.replaceChildren(body);
 
     const prev = clientSelect.value;
-    const wanted = [...next.orgs.map((o) => o.id), ALL_OPTION];
+    const options = withInternal(next.orgs);
+    const wanted = [...options.map((o) => o.id), ALL_OPTION];
     if (wanted.join("|") !== [...clientSelect.options].map((o) => o.value).join("|")) {
       clientSelect.replaceChildren(
-        ...next.orgs.map((o) => h("option", { value: o.id }, o.name)),
+        ...options.map((o) => h("option", { value: o.id }, o.name)),
         h("option", { value: ALL_OPTION }, "All clients"),
       );
     } else {
-      next.orgs.forEach((o, i) => {
+      options.forEach((o, i) => {
         if (clientSelect.options[i].textContent !== o.name)
           clientSelect.options[i].textContent = o.name;
       });
@@ -323,7 +362,7 @@ export function createAgentChat(deps) {
     if (activeChanged && next.activeOrgId && next.orgs.some((o) => o.id === next.activeOrgId)) {
       want = next.activeOrgId;
     }
-    if (want !== ALL_OPTION && !next.orgs.some((o) => o.id === want)) want = next.orgs[0].id;
+    if (want !== ALL_OPTION && !options.some((o) => o.id === want)) want = next.orgs[0].id;
     clientSelect.value = want;
     if (want !== prev || !threadBox.childNodes.length) renderThread();
   };

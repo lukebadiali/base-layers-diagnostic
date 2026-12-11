@@ -12,6 +12,12 @@
 // and ask that client's agent a test question (staff also see which sessions
 // the answer drew on; clients will not).
 //
+// Scope gaps (Dec 2026, docs/client-knowledge-agent/SCOPE-GAPS-CONTRACT.md):
+// other documents beside the form (same title replaces), version history per
+// record, editing a record's title and custom tags (admins), and the internal
+// BeDeveloped workspace as a client option. A "?" opens the admin guide and
+// the uploader cheat sheet.
+//
 // ONE INSTANCE PER PAGE LIFE. The Admin page re-renders on unrelated state
 // changes (token refresh, org created). Rebuilding the panel then would drop an
 // upload in progress and its result, so main.js creates it once and calls
@@ -19,8 +25,93 @@
 import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
 import { notify as defaultNotify } from "../ui/toast.js";
+import { helpButton } from "./knowledge-help.js";
+import { bulletItems } from "./knowledge-text.js";
+import adminGuide from "../../docs/client-knowledge-agent/guides/admin-guide.md?raw";
+import cheatSheet from "../../docs/client-knowledge-agent/guides/uploader-cheat-sheet.md?raw";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_TITLE = 200;
+/** File types accepted as "Other document" (contract section 2). */
+export const DOC_EXTENSIONS = [".docx", ".pdf", ".txt", ".md"];
+
+/**
+ * BeDeveloped's internal workspace (contract section 5): a reserved orgId,
+ * never a real org. Staff only; the server keeps clients out of it and leaves
+ * it out of "All clients" answers.
+ */
+export const INTERNAL_ORG_ID = "_bedeveloped_internal";
+export const INTERNAL_ORG_NAME = "BeDeveloped (internal)";
+export const INTERNAL_ORG = Object.freeze({ id: INTERNAL_ORG_ID, name: INTERNAL_ORG_NAME });
+
+/** The guides behind the staff "?" buttons (Admin section and Agent tab). */
+export const STAFF_HELP_DOCS = [
+  { title: "Admin guide", markdown: adminGuide },
+  { title: "Uploader cheat sheet", markdown: cheatSheet },
+];
+
+/**
+ * The client options for staff pickers: the real orgs, then the internal
+ * workspace. Never used in client-facing UI.
+ * @template {{ id: string, name: string }} T
+ * @param {T[]} orgs
+ * @returns {Array<T | typeof INTERNAL_ORG>}
+ */
+export function withInternal(orgs) {
+  return [...orgs.filter((o) => o.id !== INTERNAL_ORG_ID), INTERNAL_ORG];
+}
+
+/**
+ * Client-side check for an "Other document" upload; the server re-checks.
+ * @param {{ name: string, size: number } | null | undefined} file
+ * @returns {string | null}
+ */
+export function checkDocumentFile(file) {
+  if (!file) return "Choose a document first.";
+  const name = file.name.toLowerCase();
+  if (!DOC_EXTENSIONS.some((ext) => name.endsWith(ext)))
+    return "Upload the document as a .docx, .pdf, .txt or .md file.";
+  if (file.size > MAX_UPLOAD_BYTES) return "That file is over 5 MB.";
+  return null;
+}
+
+/**
+ * @param {string} title
+ * @returns {string | null}
+ */
+export function titleProblem(title) {
+  const t = title.trim();
+  if (!t) return "Give the document a title. The same title for the same client replaces it.";
+  if (t.length > MAX_TITLE) return `Keep the title to ${MAX_TITLE} characters.`;
+  return null;
+}
+
+/**
+ * A file name without its extension, as a starting title.
+ * @param {string} fileName
+ */
+export function titleFromFileName(fileName) {
+  return fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_]+/g, " ")
+    .trim()
+    .slice(0, MAX_TITLE);
+}
+
+/**
+ * Comma-separated tag values as a clean list: trimmed, no blanks, no repeats.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function parseTagValues(text) {
+  /** @type {string[]} */
+  const out = [];
+  for (const v of text.split(",")) {
+    const t = v.trim();
+    if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  }
+  return out;
+}
 
 /**
  * @param {Record<string, unknown> | undefined} [env]
@@ -59,6 +150,9 @@ export function toBase64(buf) {
  * @typedef {import("../cloud/knowledge.js").UploadRow} UploadRow
  * @typedef {import("../cloud/knowledge.js").AskResult} AskResult
  * @typedef {import("../cloud/knowledge.js").OrgCoverage} OrgCoverage
+ * @typedef {import("../cloud/knowledge.js").RecordVersion} RecordVersion
+ * @typedef {import("../cloud/knowledge.js").KnowledgeTag} KnowledgeTag
+ * @typedef {import("../cloud/knowledge.js").IngestKind} IngestKind
  * @typedef {"live" | "archived" | "replaced" | "failed" | "processing"} RowState
  */
 
@@ -74,27 +168,19 @@ export function uploadStates(rows, archived = false) {
   const seen = new Set();
   return rows.map((r) => {
     if (r.status !== "succeeded") return r.status;
-    const key = `${r.orgId}|${r.pillar ?? ""}`;
+    const key =
+      r.kind === "document"
+        ? `${r.orgId}|doc|${r.recordId ?? (r.title ?? "").toLowerCase()}`
+        : `${r.orgId}|${r.pillar ?? ""}`;
     if (seen.has(key)) return "replaced";
     seen.add(key);
     return archived ? "archived" : "live";
   });
 }
 
-/**
- * Split an answer into bullet items when every non-empty line is a "- " bullet;
- * otherwise null (render as a paragraph).
- * @param {string} answer
- * @returns {string[] | null}
- */
-export function bulletItems(answer) {
-  const lines = answer
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length || !lines.every((l) => /^[-•*]\s+/.test(l))) return null;
-  return lines.map((l) => l.replace(/^[-•*]\s+/, ""));
-}
+// bulletItems lives in its own module so the client widget's chunk does not
+// pull in this staff panel (or the staff guides it bundles).
+export { bulletItems };
 
 /**
  * One "Drew on" source: "Pillar 1 · ICP refresh · 2026-11-11", prefixed with
@@ -175,6 +261,46 @@ function when(iso) {
 }
 
 /**
+ * A record's versions, newest first: when each was uploaded, from which file,
+ * by whom, and when a later upload replaced it.
+ * @param {RecordVersion[]} versions
+ * @param {typeof defaultH} [h]
+ * @returns {HTMLElement}
+ */
+export function versionsTable(versions, h = defaultH) {
+  if (!versions.length) {
+    return h("p", { class: "muted-paragraph" }, "No earlier versions.");
+  }
+  const sorted = [...versions].sort((a, b) =>
+    (b.uploadedAt || "").localeCompare(a.uploadedAt || ""),
+  );
+  return h("table", { class: "knowledge-table knowledge-versions" }, [
+    h(
+      "thead",
+      {},
+      h(
+        "tr",
+        {},
+        ["Uploaded", "File", "Session date", "Uploaded by", "Replaced"].map((t) => h("th", {}, t)),
+      ),
+    ),
+    h(
+      "tbody",
+      {},
+      sorted.map((v) =>
+        h("tr", { class: v.supersededAt ? "is-replaced" : "" }, [
+          h("td", {}, v.uploadedAt ? when(v.uploadedAt) : "—"),
+          h("td", {}, v.sourceFileName || "—"),
+          h("td", {}, v.sessionDate || "—"),
+          h("td", {}, v.uploadedBy || "—"),
+          h("td", {}, v.supersededAt ? when(v.supersededAt) : "Current"),
+        ]),
+      ),
+    ),
+  ]);
+}
+
+/**
  * @param {string} p
  */
 function pillarLabel(p) {
@@ -186,11 +312,17 @@ function pillarLabel(p) {
  * @typedef {{
  *   orgs: OrgOption[],
  *   activeOrgId?: string | null,
- *   ingest: (input: { orgId: string, fileName: string, fileBase64: string }) => Promise<{ pillar: string, sessionDate: string, chunks: number, replacedChunks: number }>,
+ *   ingest: (input: { orgId: string, fileName: string, fileBase64: string, kind?: IngestKind,
+ *     title?: string, pillar?: string }) => Promise<{ pillar?: string, sessionDate?: string, chunks: number,
+ *     replacedChunks: number, recordId?: string, kind?: IngestKind }>,
  *   ask: (input: { orgId?: string, question: string, scope?: "client" | "all" }) => Promise<AskResult>,
  *   listUploads: (input: { orgId?: string }) => Promise<UploadRow[]>,
  *   getCoverage: (input: { orgId: string }) => Promise<OrgCoverage>,
  *   setStatus: (input: { orgId: string, status: "current" | "archived" }) => Promise<{ updated: number }>,
+ *   listVersions?: (input: { recordId: string }) => Promise<RecordVersion[]>,
+ *   listTags?: () => Promise<KnowledgeTag[]>,
+ *   updateDocument?: (input: { recordId: string, title?: string,
+ *     customTags?: Record<string, string[]> }) => Promise<{ recordId: string, title?: string } | unknown>,
  *   isAdmin?: boolean,
  *   notify?: (level: "info" | "success" | "warn" | "error", message: string) => void,
  *   h?: typeof defaultH,
@@ -209,9 +341,10 @@ export function createKnowledgeAdminPanel(deps) {
   const h = deps.h ?? defaultH;
   const root = /** @type {KnowledgeAdminPanel} */ (h("section", { class: "knowledge-admin" }));
   root.appendChild(
-    h("p", { class: "muted-paragraph" }, [
+    h("p", { class: "muted-paragraph knowledge-intro" }, [
       h("span", { class: "badge amber" }, "Staff only"),
-      " Upload Session Capture Forms, follow each upload, see what each client's agent knows and test it.",
+      " Upload Session Capture Forms and other documents, follow each upload, see what each client's agent knows and test it. ",
+      helpButton({ label: "Help: client knowledge agent", docs: STAFF_HELP_DOCS, h }),
     ]),
   );
 
@@ -225,18 +358,97 @@ export function createKnowledgeAdminPanel(deps) {
     h("select", { id: "knowledge-client", class: "knowledge-select" })
   );
   const orgId = () => select.value;
+  const isInternal = () => select.value === INTERNAL_ORG_ID;
 
   // ── Upload ───────────────────────────────────────────────────────────
+  // Two kinds (contract section 2): the Session Capture Form, as before (one
+  // or more .docx, read for client, pillar and date), or any other document
+  // (one file at a time, with a title and an optional pillar). The same title
+  // for the same client replaces the earlier document; History keeps it.
+  const FORM_ACCEPT =
+    ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const DOC_ACCEPT = DOC_EXTENSIONS.join(",");
   const fileInput = /** @type {HTMLInputElement} */ (
     h("input", {
       type: "file",
       class: "knowledge-file",
-      accept: ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      accept: FORM_ACCEPT,
       multiple: "",
       "aria-label": "Session Capture Form",
     })
   );
+  const kindForm = /** @type {HTMLInputElement} */ (
+    h("input", {
+      type: "radio",
+      name: "knowledge-kind",
+      value: "session_form",
+      id: "knowledge-kind-form",
+      checked: true,
+    })
+  );
+  const kindDoc = /** @type {HTMLInputElement} */ (
+    h("input", {
+      type: "radio",
+      name: "knowledge-kind",
+      value: "document",
+      id: "knowledge-kind-doc",
+    })
+  );
+  const isDocKind = () => kindDoc.checked;
+  const docTitle = /** @type {HTMLInputElement} */ (
+    h("input", {
+      type: "text",
+      id: "knowledge-doc-title",
+      class: "knowledge-question knowledge-doc-title",
+      maxlength: String(MAX_TITLE),
+      placeholder: "e.g. Go-to-market playbook",
+    })
+  );
+  const docPillar = /** @type {HTMLSelectElement} */ (
+    h("select", { id: "knowledge-doc-pillar", class: "knowledge-select" }, [
+      h("option", { value: "" }, "No pillar"),
+      ...Array.from({ length: 10 }, (_, i) =>
+        h("option", { value: String(i + 1) }, `Pillar ${i + 1}`),
+      ),
+      h("option", { value: "review" }, "Review"),
+    ])
+  );
+  const docFields = h("div", { class: "knowledge-doc-fields", hidden: true }, [
+    h("div", { class: "knowledge-field" }, [
+      h("label", { class: "settings-form-label", for: "knowledge-doc-title" }, "Title (required)"),
+      docTitle,
+    ]),
+    h("div", { class: "knowledge-field" }, [
+      h(
+        "label",
+        { class: "settings-form-label", for: "knowledge-doc-pillar" },
+        "Pillar (optional)",
+      ),
+      docPillar,
+    ]),
+  ]);
+  const kindHint = h("p", { class: "knowledge-hint knowledge-kind-hint" });
   const uploadBtn = /** @type {HTMLButtonElement} */ (h("button", { class: "btn" }, "Upload form"));
+  function syncKind() {
+    const doc = isDocKind();
+    docFields.hidden = !doc;
+    fileInput.accept = doc ? DOC_ACCEPT : FORM_ACCEPT;
+    fileInput.multiple = !doc;
+    fileInput.setAttribute("aria-label", doc ? "Document" : "Session Capture Form");
+    uploadBtn.textContent = doc ? "Upload document" : "Upload form";
+    kindHint.replaceChildren(
+      doc
+        ? "One .docx, .pdf, .txt or .md file, up to 5 MB. Uploading the same title again for this client replaces it; the earlier version stays in History."
+        : "One or more Word forms, up to 5 MB each. A new form for the same pillar replaces the earlier one; the earlier version stays in History.",
+    );
+  }
+  kindForm.addEventListener("change", syncKind);
+  kindDoc.addEventListener("change", syncKind);
+  fileInput.addEventListener("change", () => {
+    const f = fileInput.files?.[0];
+    if (isDocKind() && f && !docTitle.value.trim()) docTitle.value = titleFromFileName(f.name);
+  });
+  syncKind();
   const jobsBox = h("div", { class: "knowledge-jobs" });
   const uploadMsg = h("div", { class: "knowledge-msg", role: "status" });
   const uploadBlocked = h("div", { class: "knowledge-hint knowledge-blocked" });
@@ -258,6 +470,8 @@ export function createKnowledgeAdminPanel(deps) {
 
   // ── What the agent knows ─────────────────────────────────────────────
   const coverageBox = h("div", { class: "knowledge-coverage" });
+  // Outcome of an edit; kept outside the table, which reloads after a save.
+  const coverageMsg = h("div", { class: "knowledge-msg knowledge-coverage-msg", role: "status" });
   const statusBox = h("div", { class: "knowledge-status" });
   /** @type {OrgCoverage["status"] | null} */
   let coverageStatus = null;
@@ -286,14 +500,241 @@ export function createKnowledgeAdminPanel(deps) {
     }
   }
 
+  /**
+   * One record of "What the agent knows": a pillar's form or a document.
+   * @typedef {{ recordId?: string, kind?: IngestKind, title?: string, versions?: RecordVersion[],
+   *   customTags?: Record<string, string[]> }} CoverageRecord
+   */
+
+  /**
+   * History and Edit buttons for a record (when the server sent its id).
+   * The toggled panel opens in a full-width row under it.
+   * @param {CoverageRecord} rec
+   * @param {number} cols columns in the table, for the panel row's colspan
+   * @returns {HTMLElement | null}
+   */
+  function recordActions(rec, cols) {
+    if (!rec.recordId && !rec.versions?.length) return null;
+    /** @type {HTMLElement | null} */
+    let panelRow = null;
+    /** @type {string | null} */
+    let open = null;
+    const historyBtn = h(
+      "button",
+      { class: "btn ghost sm knowledge-history-btn", type: "button", "aria-expanded": "false" },
+      "History",
+    );
+    const editBtn =
+      // A document's title and tags can be edited. A form's title comes from
+      // the form, so a form is editable only when the server sent its tag
+      // values (otherwise saving could not keep the ones not shown).
+      deps.isAdmin &&
+      rec.recordId &&
+      deps.updateDocument &&
+      (rec.kind === "document" || rec.customTags)
+        ? h("button", { class: "btn ghost sm knowledge-edit-btn", type: "button" }, "Edit")
+        : null;
+    /**
+     * @param {"history" | "edit"} which
+     * @param {HTMLElement} btn
+     */
+    const toggle = (which, btn) => {
+      const row = btn.closest("tr");
+      if (!row) return;
+      panelRow?.remove();
+      panelRow = null;
+      historyBtn.setAttribute("aria-expanded", "false");
+      if (open === which) {
+        open = null;
+        return;
+      }
+      open = which;
+      const cell = h("td", { colspan: String(cols) });
+      panelRow = h("tr", { class: "knowledge-record-panel" }, [cell]);
+      row.after(panelRow);
+      if (which === "history") {
+        historyBtn.setAttribute("aria-expanded", "true");
+        void fillHistory(cell, rec);
+      } else {
+        void fillEdit(cell, rec, () => {
+          panelRow?.remove();
+          panelRow = null;
+          open = null;
+        });
+      }
+    };
+    historyBtn.addEventListener("click", () => toggle("history", historyBtn));
+    editBtn?.addEventListener("click", () => toggle("edit", editBtn));
+    return h("div", { class: "row knowledge-record-actions" }, [historyBtn, editBtn]);
+  }
+
+  /**
+   * Every version of a record, newest first: from listVersions when available,
+   * otherwise (or if that fails) the versions the coverage call sent.
+   * @param {HTMLElement} cell
+   * @param {CoverageRecord} rec
+   */
+  async function fillHistory(cell, rec) {
+    cell.replaceChildren(h("p", { class: "muted-paragraph" }, "Loading history…"));
+    /** @type {RecordVersion[] | undefined} */
+    let versions = rec.versions;
+    if (rec.recordId && deps.listVersions) {
+      try {
+        versions = await deps.listVersions({ recordId: rec.recordId });
+      } catch {
+        if (!versions?.length) {
+          cell.replaceChildren(h("p", { class: "auth-error" }, "Couldn't load the history."));
+          return;
+        }
+      }
+    }
+    cell.replaceChildren(versionsTable(versions ?? [], h));
+  }
+
+  /**
+   * Admins: edit a record's title and its custom tag values (contract section 4).
+   * @param {HTMLElement} cell
+   * @param {CoverageRecord} rec
+   * @param {() => void} close
+   */
+  async function fillEdit(cell, rec, close) {
+    const recordId = /** @type {string} */ (rec.recordId);
+    /** @type {KnowledgeTag[]} */
+    let custom = [];
+    if (deps.listTags) {
+      cell.replaceChildren(h("p", { class: "muted-paragraph" }, "Loading tags…"));
+      try {
+        custom = (await deps.listTags()).filter((t) => !t.builtIn && t.status === "active");
+      } catch {
+        cell.replaceChildren(h("p", { class: "auth-error" }, "Couldn't load the tag library."));
+        return;
+      }
+    }
+    const title = /** @type {HTMLInputElement} */ (
+      h("input", {
+        type: "text",
+        class: "knowledge-question knowledge-edit-title",
+        maxlength: String(MAX_TITLE),
+        "aria-label": "Title",
+      })
+    );
+    title.value = rec.title ?? "";
+    const isDoc = rec.kind === "document";
+    const tagInputs = custom.map((t) => {
+      const input = /** @type {HTMLInputElement} */ (
+        h("input", {
+          type: "text",
+          class: "knowledge-question knowledge-edit-tag",
+          "data-tag": t.name,
+          "aria-label": t.name,
+          placeholder: "Values, separated by commas",
+        })
+      );
+      input.value = (rec.customTags?.[t.name] ?? []).join(", ");
+      return { tag: t, input };
+    });
+    const save = /** @type {HTMLButtonElement} */ (
+      h("button", { class: "btn sm", type: "button" }, "Save changes")
+    );
+    const cancel = h("button", { class: "btn secondary sm", type: "button" }, "Cancel");
+    const out = h("div", { class: "knowledge-msg", role: "status" });
+    const pending = pendingButton(save, "Saving…");
+    cancel.addEventListener("click", close);
+    save.addEventListener("click", async () => {
+      /** @type {{ recordId: string, title?: string, customTags?: Record<string, string[]> }} */
+      const input = { recordId };
+      const t = title.value.trim();
+      if (isDoc && t !== (rec.title ?? "")) {
+        const problem = titleProblem(t);
+        if (problem) {
+          out.replaceChildren(h("div", { class: "auth-error" }, problem));
+          return;
+        }
+        input.title = t;
+      }
+      // Tag values go only when one changed. Values of tags not shown here
+      // (retired ones) are sent back unchanged, so saving never drops them.
+      const changed = tagInputs.some(
+        ({ tag, input: el }) =>
+          parseTagValues(el.value).join("\u0000") !==
+          (rec.customTags?.[tag.name] ?? []).join("\u0000"),
+      );
+      if (changed) {
+        /** @type {Record<string, string[]>} */
+        const customTags = { ...(rec.customTags ?? {}) };
+        for (const { tag, input: el } of tagInputs) customTags[tag.name] = parseTagValues(el.value);
+        input.customTags = customTags;
+      }
+      if (!input.title && !input.customTags) {
+        out.replaceChildren(h("div", { class: "knowledge-hint" }, "Nothing has changed."));
+        return;
+      }
+      pending.start();
+      try {
+        await /** @type {NonNullable<KnowledgeAdminDeps["updateDocument"]>} */ (
+          deps.updateDocument
+        )(input);
+        pending.stop();
+        coverageMsg.replaceChildren(
+          h(
+            "div",
+            { class: "knowledge-ok" },
+            `Saved ${input.title ? `"${input.title}"` : "the record"}. The agent uses the new title and tags from now on.`,
+          ),
+        );
+        toast("success", "Record updated.");
+        void refreshCoverage();
+      } catch (err) {
+        pending.stop();
+        out.replaceChildren(
+          h(
+            "div",
+            { class: "auth-error" },
+            (err && /** @type {*} */ (err).message) || "Couldn't save the changes.",
+          ),
+        );
+      }
+    });
+    cell.replaceChildren(
+      h("div", { class: "knowledge-edit-form" }, [
+        isDoc
+          ? h("label", { class: "settings-form-label" }, ["Title", title])
+          : h(
+              "p",
+              { class: "knowledge-hint" },
+              "A form's title comes from the form. Re-upload the form to change it.",
+            ),
+        ...(tagInputs.length
+          ? tagInputs.map(({ tag, input }) =>
+              h("label", { class: "settings-form-label", title: tag.description }, [
+                tag.name,
+                input,
+              ]),
+            )
+          : [
+              h(
+                "p",
+                { class: "knowledge-hint" },
+                "No custom tags are active. Add them in the tag library to set values here.",
+              ),
+            ]),
+        h("div", { class: "row" }, [save, cancel]),
+        out,
+      ]),
+    );
+  }
+
   /** @param {OrgCoverage} c */
   function renderCoverage(c) {
-    if (c.status === "none") {
+    const documents = c.documents ?? [];
+    if (c.status === "none" && !documents.length) {
       coverageBox.replaceChildren(
         h(
           "p",
           { class: "muted-paragraph" },
-          "Nothing uploaded yet. The agent will tell this client there's no delivered material.",
+          isInternal()
+            ? "Nothing uploaded to the internal workspace yet."
+            : "Nothing uploaded yet. The agent will tell this client there's no delivered material.",
         ),
       );
       return;
@@ -312,17 +753,20 @@ export function createKnowledgeAdminPanel(deps) {
       "9",
       "10",
     ];
-    coverageBox.replaceChildren(
-      h("table", { class: "knowledge-table" }, [
+    const hasActions =
+      c.pillars.some((p) => p.recordId || p.versions?.length) || documents.length > 0;
+    const pillarHead = ["Pillar", "Session", "Session date", "From file", "Uploaded"];
+    if (hasActions) pillarHead.push("");
+    /** @type {HTMLElement[]} */
+    const parts = [
+      h("table", { class: "knowledge-table knowledge-pillars" }, [
         h(
           "thead",
           {},
           h(
             "tr",
             {},
-            ["Pillar", "Session", "Session date", "From file", "Uploaded"].map((t) =>
-              h("th", {}, t),
-            ),
+            pillarHead.map((t) => h("th", {}, t)),
           ),
         ),
         h(
@@ -333,7 +777,7 @@ export function createKnowledgeAdminPanel(deps) {
             if (!p) {
               return h("tr", { class: "is-empty" }, [
                 h("td", {}, pillarLabel(k)),
-                h("td", { colspan: "4" }, "Not covered yet"),
+                h("td", { colspan: String(pillarHead.length - 1) }, "Not covered yet"),
               ]);
             }
             return h("tr", { class: p.status === "archived" ? "is-replaced" : "" }, [
@@ -342,11 +786,55 @@ export function createKnowledgeAdminPanel(deps) {
               h("td", {}, p.sessionDate || "—"),
               h("td", {}, p.sourceFileName || "—"),
               h("td", {}, p.uploadedAt ? when(p.uploadedAt) : "—"),
+              hasActions
+                ? h(
+                    "td",
+                    {},
+                    recordActions(
+                      { ...p, kind: "session_form", title: p.title ?? p.sessionName },
+                      6,
+                    ),
+                  )
+                : null,
             ]);
           }),
         ),
       ]),
-    );
+    ];
+    if (documents.length) {
+      parts.push(
+        h("h4", { class: "knowledge-subhead" }, "Documents"),
+        h("table", { class: "knowledge-table knowledge-documents" }, [
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              ["Title", "Pillar", "From file", "Uploaded", ""].map((t) => h("th", {}, t)),
+            ),
+          ),
+          h(
+            "tbody",
+            {},
+            documents.map((d) =>
+              h(
+                "tr",
+                { class: d.status === "archived" ? "is-replaced" : "", "data-record": d.recordId },
+                [
+                  h("td", {}, d.title || "—"),
+                  h("td", {}, d.pillar ? pillarLabel(d.pillar) : "—"),
+                  h("td", {}, d.sourceFileName || "—"),
+                  h("td", {}, d.uploadedAt ? when(d.uploadedAt) : "—"),
+                  h("td", {}, recordActions(d, 5)),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+    coverageBox.replaceChildren(...parts);
   }
 
   /** @param {OrgCoverage} c */
@@ -363,6 +851,10 @@ export function createKnowledgeAdminPanel(deps) {
           `Archived. ${name}'s agent answers nothing until this is restored, and new uploads are blocked.`,
         ),
       );
+    }
+    if (isInternal()) {
+      // Not an org: archive / restore applies to client engagements only.
+      return;
     }
     if (!deps.isAdmin) {
       statusBox.appendChild(
@@ -477,7 +969,11 @@ export function createKnowledgeAdminPanel(deps) {
             {},
             rows.map((r, i) =>
               h("tr", { class: states[i] === "replaced" ? "is-replaced" : "" }, [
-                h("td", {}, r.fileName),
+                h(
+                  "td",
+                  {},
+                  r.kind === "document" && r.title ? `${r.title} (${r.fileName})` : r.fileName,
+                ),
                 all ? h("td", {}, r.clientName || "—") : null,
                 h("td", {}, r.pillar ? pillarLabel(r.pillar) : "—"),
                 h("td", {}, r.sessionDate ?? "—"),
@@ -512,6 +1008,7 @@ export function createKnowledgeAdminPanel(deps) {
   // pillar never race.
   /**
    * @typedef {{ id: number, orgId: string, name: string, fileName: string, fileBase64: string,
+   *   kind: IngestKind, title?: string, pillar?: string,
    *   status: "queued" | "processing" | "live" | "failed" | "cancelled",
    *   started?: number, finished?: number, message?: string }} Job
    */
@@ -540,6 +1037,8 @@ export function createKnowledgeAdminPanel(deps) {
 
   /** @param {number} ms */
   const secs = (ms) => `${Math.max(0, Math.round(ms / 1000))}s`;
+  /** @param {Job} j */
+  const jobLabel = (j) => (j.kind === "document" ? `"${j.title}" (${j.fileName})` : j.fileName);
 
   function renderQueue() {
     const current = jobs.find((j) => j.status === "processing");
@@ -549,7 +1048,7 @@ export function createKnowledgeAdminPanel(deps) {
       return;
     }
     queueLine.replaceChildren(
-      `Processing ${current.fileName} for ${current.name} in the background.` +
+      `Processing ${jobLabel(current)} for ${current.name} in the background.` +
         (waiting ? ` ${waiting} more waiting.` : ""),
     );
   }
@@ -609,7 +1108,7 @@ export function createKnowledgeAdminPanel(deps) {
                 });
               }
               return h("tr", { "data-job": String(j.id) }, [
-                h("td", {}, j.fileName),
+                h("td", {}, jobLabel(j)),
                 h("td", {}, j.name),
                 h("td", {}, [
                   h("span", { class: `badge ${JOB_BADGE[j.status]}` }, JOB_LABEL[j.status]),
@@ -663,14 +1162,26 @@ export function createKnowledgeAdminPanel(deps) {
         renderJobs();
         if (job.orgId === orgId()) void refreshLog();
         try {
-          const r = await deps.ingest({
-            orgId: job.orgId,
-            fileName: job.fileName,
-            fileBase64: job.fileBase64,
-          });
+          const r = await deps.ingest(
+            job.kind === "document"
+              ? {
+                  orgId: job.orgId,
+                  fileName: job.fileName,
+                  fileBase64: job.fileBase64,
+                  kind: "document",
+                  title: job.title,
+                  ...(job.pillar ? { pillar: job.pillar } : {}),
+                }
+              : { orgId: job.orgId, fileName: job.fileName, fileBase64: job.fileBase64 },
+          );
           const text =
-            `${pillarLabel(r.pillar)} form from ${r.sessionDate} is now live for ${job.name}` +
-            (r.replacedChunks ? " (it replaced the previous one)." : ".");
+            job.kind === "document"
+              ? `Document "${job.title}" is now live for ${job.name}` +
+                (r.replacedChunks
+                  ? " (it replaced the earlier version, which is kept in History)."
+                  : ".")
+              : `${pillarLabel(r.pillar ?? "")} form from ${r.sessionDate ?? "an unknown date"} is now live for ${job.name}` +
+                (r.replacedChunks ? " (it replaced the previous one)." : ".");
           job.status = "live";
           job.message = text;
           job.fileBase64 = ""; // done with it; frees memory
@@ -682,7 +1193,7 @@ export function createKnowledgeAdminPanel(deps) {
           const reason = (err && /** @type {*} */ (err).message) || "Upload failed.";
           job.status = "failed";
           job.message = reason;
-          toast("error", `${job.fileName} for ${job.name} didn't upload: ${reason}`);
+          toast("error", `${jobLabel(job)} for ${job.name} didn't upload: ${reason}`);
           if (job.orgId === orgId()) {
             uploadMsg.replaceChildren(h("div", { class: "auth-error" }, reason));
           }
@@ -706,6 +1217,10 @@ export function createKnowledgeAdminPanel(deps) {
 
   uploadBtn.addEventListener("click", async () => {
     const files = [...(fileInput.files ?? [])];
+    if (isDocKind()) {
+      await queueDocument(files[0]);
+      return;
+    }
     if (!files.length) {
       uploadMsg.replaceChildren(
         h("div", { class: "auth-error" }, checkFormFile(undefined) ?? "Choose a file."),
@@ -729,6 +1244,7 @@ export function createKnowledgeAdminPanel(deps) {
         name,
         fileName: file.name,
         fileBase64: toBase64(await file.arrayBuffer()),
+        kind: "session_form",
         status: "queued",
       });
       added++;
@@ -760,10 +1276,48 @@ export function createKnowledgeAdminPanel(deps) {
     void drain();
   });
 
+  /**
+   * "Other document": one file, a required title, an optional pillar.
+   * @param {File | undefined} file
+   */
+  async function queueDocument(file) {
+    const problem = checkDocumentFile(file) ?? titleProblem(docTitle.value);
+    if (problem || !file) {
+      uploadMsg.replaceChildren(h("div", { class: "auth-error" }, problem ?? "Choose a document."));
+      return;
+    }
+    const name = select.selectedOptions[0]?.textContent ?? "";
+    /** @type {Job} */
+    const job = {
+      id: nextJobId++,
+      orgId: orgId(),
+      name,
+      fileName: file.name,
+      fileBase64: toBase64(await file.arrayBuffer()),
+      kind: "document",
+      title: docTitle.value.trim(),
+      status: "queued",
+    };
+    if (docPillar.value) job.pillar = docPillar.value;
+    jobs.push(job);
+    fileInput.value = "";
+    docTitle.value = "";
+    uploadMsg.replaceChildren(
+      h(
+        "div",
+        { class: "knowledge-hint" },
+        `"${job.title}" is uploading for ${name}. It takes up to a minute; you'll get a notification when it's live.`,
+      ),
+    );
+    renderJobs();
+    void drain();
+  }
+
   // ── Test question ────────────────────────────────────────────────────
   const question = /** @type {HTMLInputElement} */ (
     h("input", {
       type: "text",
+      id: "knowledge-test-question",
       class: "knowledge-question",
       maxlength: "500",
       placeholder: "e.g. Who is our ideal customer now?",
@@ -819,6 +1373,7 @@ export function createKnowledgeAdminPanel(deps) {
   });
 
   select.addEventListener("change", () => {
+    coverageMsg.replaceChildren();
     uploadMsg.replaceChildren();
     answerBox.replaceChildren();
     void refreshAll();
@@ -830,8 +1385,19 @@ export function createKnowledgeAdminPanel(deps) {
       h("label", { class: "settings-form-label", for: "knowledge-client" }, "Client"),
       select,
     ]),
-    h("h3", {}, "Upload Session Capture Forms"),
+    h("h3", {}, "Upload"),
+    h(
+      "div",
+      { class: "knowledge-kind", role: "radiogroup", "aria-label": "What are you uploading?" },
+      [
+        h("span", { class: "settings-form-label" }, "What are you uploading?"),
+        h("label", { for: "knowledge-kind-form" }, [kindForm, " Session Capture Form"]),
+        h("label", { for: "knowledge-kind-doc" }, [kindDoc, " Other document"]),
+      ],
+    ),
+    docFields,
     h("div", { class: "row" }, [fileInput, uploadBtn]),
+    kindHint,
     uploadBlocked,
     queueLine,
     uploadMsg,
@@ -839,6 +1405,7 @@ export function createKnowledgeAdminPanel(deps) {
     jobsBox,
     h("h3", {}, "What the agent knows"),
     coverageBox,
+    coverageMsg,
     statusBox,
     h("div", { class: "row knowledge-log-head" }, [h("h3", {}, "Upload history"), logScope]),
     log,
@@ -864,11 +1431,13 @@ export function createKnowledgeAdminPanel(deps) {
     if (!card.contains(body)) card.replaceChildren(body);
 
     const prev = select.value;
-    const ids = next.orgs.map((o) => o.id).join("|");
+    // Staff only: the internal workspace is offered after the real clients.
+    const options = withInternal(next.orgs);
+    const ids = options.map((o) => o.id).join("|");
     if (ids !== [...select.options].map((o) => o.value).join("|")) {
-      select.replaceChildren(...next.orgs.map((o) => h("option", { value: o.id }, o.name)));
+      select.replaceChildren(...options.map((o) => h("option", { value: o.id }, o.name)));
     } else {
-      next.orgs.forEach((o, i) => {
+      options.forEach((o, i) => {
         if (select.options[i].textContent !== o.name) select.options[i].textContent = o.name;
       });
     }
@@ -879,9 +1448,10 @@ export function createKnowledgeAdminPanel(deps) {
     if (activeChanged && next.activeOrgId && next.orgs.some((o) => o.id === next.activeOrgId)) {
       want = next.activeOrgId;
     }
-    if (!next.orgs.some((o) => o.id === want)) want = next.orgs[0].id;
+    if (!options.some((o) => o.id === want)) want = next.orgs[0].id;
     select.value = want;
     if (want !== prev) {
+      coverageMsg.replaceChildren();
       uploadMsg.replaceChildren();
       answerBox.replaceChildren();
       void refreshAll();

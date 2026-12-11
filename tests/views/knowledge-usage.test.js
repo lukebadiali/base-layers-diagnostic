@@ -10,6 +10,8 @@ import {
   questionsCsv,
   rangeProblem,
   toCsv,
+  parseRecipients,
+  recipientsProblem,
 } from "../../src/views/knowledge-usage.js";
 
 const flush = async () => {
@@ -226,5 +228,141 @@ describe("createKnowledgeUsageReport", () => {
     /** @type {HTMLButtonElement} */ (failing.querySelector("button")).click();
     await flush();
     expect(failing.textContent).toContain("Couldn't create the report. Staff only");
+  });
+});
+
+describe("weekly email and past weekly reports", () => {
+  it("parseRecipients splits on commas, semicolons, spaces and lines", () => {
+    expect(parseRecipients(" A@b.co, c@d.co;\ne@f.co a@B.co ")).toEqual([
+      "a@b.co",
+      "c@d.co",
+      "e@f.co",
+    ]);
+  });
+
+  it("recipientsProblem checks addresses, the cap of 20, and on-with-none", () => {
+    expect(recipientsProblem(false, [])).toBeNull();
+    expect(recipientsProblem(true, [])).toMatch(/at least one/);
+    expect(recipientsProblem(true, ["nope"])).toMatch(/Not an email address: nope/);
+    expect(
+      recipientsProblem(
+        true,
+        Array.from({ length: 21 }, (_, i) => `p${i}@b.co`),
+      ),
+    ).toMatch(/At most 20/);
+    expect(recipientsProblem(true, ["luke@bedeveloped.com"])).toBeNull();
+  });
+
+  /** @param {Record<string, any>} [over] */
+  function setupWeekly(over = {}) {
+    const deps = {
+      getReport: vi.fn(async () => report()),
+      getReportSettings: vi.fn(async () => ({
+        weeklyEmail: true,
+        recipients: ["luke@bedeveloped.com"],
+      })),
+      setReportSettings: vi.fn(async (/** @type {*} */ i) => i),
+      listWeeklyReports: vi.fn(async () => [
+        {
+          id: "2026-12-07",
+          from: "2026-11-30",
+          to: "2026-12-06",
+          createdAt: "2026-12-07T08:00:00.000Z",
+          emailedTo: ["luke@bedeveloped.com"],
+          totals: { clientQuestions: 25 },
+        },
+      ]),
+      getWeeklyReport: vi.fn(async () => ({
+        from: "2026-11-30",
+        to: "2026-12-06",
+        createdAt: "2026-12-07T08:00:00.000Z",
+        emailedTo: [],
+        report: report(),
+      })),
+      isAdmin: true,
+      ...over,
+    };
+    const el = createKnowledgeUsageReport(/** @type {*} */ (deps));
+    document.body.replaceChildren(el);
+    return { el, deps };
+  }
+
+  const btn = (/** @type {ParentNode} */ el, /** @type {string} */ label) =>
+    /** @type {HTMLButtonElement | undefined} */ (
+      [...el.querySelectorAll("button")].find((b) => b.textContent === label)
+    );
+
+  it("leaves both sections out when the deps are not given", () => {
+    const el = createKnowledgeUsageReport({ getReport: vi.fn() });
+    expect(el.textContent).not.toMatch(/Weekly email/);
+  });
+
+  it("shows the settings and lets admins save them", async () => {
+    const { el, deps } = setupWeekly();
+    await flush();
+    const toggle = /** @type {HTMLInputElement} */ (el.querySelector("#usage-weekly-email"));
+    const list = /** @type {HTMLTextAreaElement} */ (el.querySelector("#usage-weekly-recipients"));
+    expect(toggle.checked).toBe(true);
+    expect(list.value).toBe("luke@bedeveloped.com");
+    list.value = "luke@bedeveloped.com, George@bedeveloped.com";
+    btn(el, "Save email settings")?.click();
+    await flush();
+    expect(deps.setReportSettings).toHaveBeenCalledWith({
+      weeklyEmail: true,
+      recipients: ["luke@bedeveloped.com", "george@bedeveloped.com"],
+    });
+    expect(el.querySelector(".usage-weekly-settings .knowledge-ok")?.textContent).toMatch(
+      /goes to 2 people/,
+    );
+  });
+
+  it("refuses bad addresses before calling the server", async () => {
+    const { el, deps } = setupWeekly();
+    await flush();
+    /** @type {HTMLTextAreaElement} */ (el.querySelector("#usage-weekly-recipients")).value =
+      "luke";
+    btn(el, "Save email settings")?.click();
+    await flush();
+    expect(deps.setReportSettings).not.toHaveBeenCalled();
+    expect(el.querySelector(".usage-weekly-settings .auth-error")?.textContent).toMatch(/luke/);
+  });
+
+  it("staff see the settings read-only", async () => {
+    const { el } = setupWeekly({ isAdmin: false });
+    await flush();
+    expect(/** @type {HTMLInputElement} */ (el.querySelector("#usage-weekly-email")).disabled).toBe(
+      true,
+    );
+    expect(btn(el, "Save email settings")).toBeUndefined();
+    expect(el.textContent).toMatch(/Only an admin can change the weekly email/);
+  });
+
+  it("lists past weekly reports and opens one in the report view", async () => {
+    const { el, deps } = setupWeekly();
+    await flush();
+    const row = /** @type {HTMLElement} */ (el.querySelector(".usage-weekly-list tbody tr"));
+    expect(deps.listWeeklyReports).toHaveBeenCalledWith({ limit: 12 });
+    expect(row.textContent).toMatch(/30 Nov 2026 to 6 Dec 2026.*25.*luke@bedeveloped\.com/);
+    btn(row, "Open")?.click();
+    await flush();
+    expect(deps.getWeeklyReport).toHaveBeenCalledWith({ id: "2026-12-07" });
+    expect(el.querySelector(".usage-output")?.textContent).toMatch(
+      /Usage report: 1 Nov 2026 to 30 Nov 2026/,
+    );
+  });
+
+  it("says so when there are no weekly reports yet, or they can't load", async () => {
+    const { el } = setupWeekly({ listWeeklyReports: vi.fn(async () => []) });
+    await flush();
+    expect(el.querySelector(".usage-weekly-list")?.textContent).toMatch(/No weekly reports yet/);
+    const failing = setupWeekly({
+      listWeeklyReports: vi.fn(async () => {
+        throw new Error("denied");
+      }),
+    });
+    await flush();
+    expect(failing.el.querySelector(".usage-weekly-list")?.textContent).toMatch(
+      /Couldn't load past reports\. denied/,
+    );
   });
 });

@@ -3,7 +3,9 @@
 // Agent chat page (conversational contract): no client picker, pillar filter
 // or format switch; one staff conversation; requests carry scope "auto" and
 // contextOrgIds from the last resolved answer; the resolved line above each
-// answer; sources collapsed; word-by-word reveal; New conversation; errors.
+// answer; sources collapsed; the Layers look (lifting mark and shimmer while
+// searching, answer parts rising in once); New conversation; errors; reduced
+// motion.
 import { describe, it, expect, vi } from "vitest";
 import {
   createAgentChat,
@@ -18,7 +20,7 @@ import { answerBlocks, resolvedLabel } from "../../src/views/knowledge-text.js";
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
-/** Lets the word-by-word reveal finish (timers are fake: tests/setup.js). */
+/** Lets any pending timers run (timers are fake: tests/setup.js). */
 const reveal = () => vi.advanceTimersByTimeAsync(10_000);
 
 /** @param {string} answer @param {Record<string, any>} [over] */
@@ -44,8 +46,7 @@ function setup(over = {}) {
     ask,
     store,
     clipboard: null,
-    raf: () => 1,
-    cancelRaf: () => {},
+    reducedMotion: false,
     ...over,
   });
   document.body.replaceChildren(el);
@@ -72,10 +73,22 @@ describe("agent chat page: no pickers", () => {
     expect(el.querySelector(".agent-help")).toBeTruthy();
   });
 
-  it("hero: globe, one line of intro and natural example prompts as pills", () => {
+  it("hero: a large breathing Layers mark, one line of intro and example prompts as pills", () => {
     const { el } = setup();
     const hero = /** @type {HTMLElement} */ (el.querySelector(".agent-hero"));
-    expect(hero.querySelector("canvas.agent-globe")).toBeTruthy();
+    const mark = /** @type {HTMLElement} */ (hero.querySelector(".agent-mark.agent-mark-hero"));
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.classList.contains("is-breathing")).toBe(true);
+    expect(
+      [...mark.querySelectorAll("svg.agent-layers g.agent-layer")].map((g) =>
+        g.getAttribute("class"),
+      ),
+    ).toEqual([
+      "agent-layer agent-layer-bottom",
+      "agent-layer agent-layer-mid",
+      "agent-layer agent-layer-top",
+    ]);
+    expect(hero.querySelector(".agent-hero-title")?.textContent).toBe("How can I help?");
     expect(hero.querySelector(".agent-hero-text")?.textContent).toMatch(
       /any client in plain words/,
     );
@@ -83,8 +96,14 @@ describe("agent chat page: no pickers", () => {
       STARTERS_STAFF,
     );
     expect(STARTERS_STAFF).toContain("Compare Fosway and Inspiros on pricing");
-    // The backdrop is a canvas too, hidden from assistive tech.
-    expect(el.querySelector("canvas.agent-sky")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("no globe, canvas or network backdrop anywhere; the header shows the mark and title", () => {
+    const { el } = setup();
+    expect(el.querySelector("canvas")).toBeNull();
+    expect(el.querySelector(".agent-sky, .agent-globe")).toBeNull();
+    expect(el.querySelector(".agent-head > .agent-mark svg.agent-layers")).toBeTruthy();
+    expect(el.querySelector(".agent-title")?.textContent).toBe("Base Layers agent");
   });
 });
 
@@ -244,24 +263,43 @@ describe("agent chat page: answers", () => {
     expect(answerBlocks("Just one sentence.")).toEqual([{ kind: "p", text: "Just one sentence." }]);
   });
 
-  it("writes the answer in word by word with a cursor, then the chips", async () => {
+  it("the answer card arrives whole; its parts rise in one after another (no typewriter)", async () => {
     const { el, input, askBtn } = setup();
     input.value = "q";
     input.dispatchEvent(new Event("input"));
     askBtn.click();
     await flush();
     const agent = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
-    // Part-way: some words, a blinking cursor, no foot yet.
-    expect(agent.querySelectorAll(".agent-w").length).toBeGreaterThan(0);
-    expect(agent.querySelector(".agent-cursor")).toBeTruthy();
-    expect(agent.querySelector(".agent-msg-foot")).toBeNull();
-    expect(agent.querySelector(".agent-resolved")?.classList.contains("agent-pop")).toBe(true);
-    await reveal();
-    expect(agent.querySelector(".agent-cursor")).toBeNull();
+    // No timers advanced: every word is already there.
     expect(agent.querySelector(".agent-answer")?.textContent).toBe(
       "They target cold-chain firms.Founder-ledPrice per site",
     );
-    expect(agent.querySelector(".agent-msg-foot")?.classList.contains("agent-rise")).toBe(true);
+    expect(agent.querySelector(".agent-w, .agent-cursor")).toBeNull();
+    expect(agent.classList.contains("is-pending")).toBe(false);
+    const steps = [
+      agent.querySelector(".agent-resolved"),
+      agent.querySelector(".agent-answer p"),
+      agent.querySelector(".agent-answer ul"),
+      agent.querySelector(".agent-msg-foot"),
+    ];
+    steps.forEach((node, i) => {
+      expect(node?.classList.contains("agent-rise")).toBe(true);
+      expect(node?.classList.contains(`agent-rise-${i}`)).toBe(true);
+    });
+  });
+
+  it("an answer rises in once: redrawn (e.g. on the other surface) it is still", async () => {
+    const { el, say, store } = setup();
+    await say("q");
+    expect(store.thread(STAFF).turns[0].revealed).toBe(true);
+    const again = createAgentChat({ ask: vi.fn(), store, clipboard: null, reducedMotion: false });
+    document.body.appendChild(again);
+    again.update({});
+    expect(again.querySelector(".agent-answer p")?.textContent).toBe(
+      "They target cold-chain firms.",
+    );
+    expect(again.querySelector(".agent-rise")).toBeNull();
+    expect(el.querySelector(".agent-rise")).toBeTruthy();
   });
 
   it("announces the whole answer once in a live region; the thread itself is not live", async () => {
@@ -275,7 +313,7 @@ describe("agent chat page: answers", () => {
     input.dispatchEvent(new Event("input"));
     askBtn.click();
     await flush();
-    // Announced in full before the words have finished arriving.
+    // Announced in full, once, as a single message.
     expect(live.textContent).toBe(
       "Looked at: Octopus Consulting. They target cold-chain firms.\n- Founder-led\n- Price per site",
     );
@@ -334,22 +372,23 @@ describe("agent chat page: one conversation", () => {
     expect(ask).toHaveBeenCalledWith({ question: STARTERS_STAFF[0], scope: "auto" });
   });
 
-  it("the globe moves from the hero into the newest answer's dock, and back on New conversation", async () => {
+  it("each answer has a still Layers avatar; New conversation goes back to the empty state", async () => {
     const { el, say, clear, store } = setup();
-    const globe = /** @type {HTMLCanvasElement} */ (el.querySelector("canvas.agent-globe"));
-    expect(globe.parentElement?.classList.contains("agent-globe-home")).toBe(true);
     await say("one");
     await say("two");
-    const docks = el.querySelectorAll(".agent-dock");
-    expect(docks).toHaveLength(2);
-    expect(globe.parentElement).toBe(docks[1]);
-    expect(docks[0].childElementCount).toBe(0);
+    const avatars = el.querySelectorAll(".agent-row-agent > .agent-avatar");
+    expect(avatars).toHaveLength(2);
+    avatars.forEach((a) => {
+      expect(a.querySelector("svg.agent-layers")).toBeTruthy();
+      expect(a.classList.contains("is-thinking")).toBe(false);
+    });
+    expect(el.querySelector(".agent-hero")).toBeNull();
     expect(el.classList.contains("is-reading")).toBe(true);
     clear.click();
     expect(store.thread(STAFF).turns).toEqual([]);
     expect(store.thread(STAFF).contextOrgIds).toEqual([]);
-    expect(el.querySelector(".agent-hero")).toBeTruthy();
-    expect(globe.parentElement?.classList.contains("agent-globe-home")).toBe(true);
+    expect(el.querySelector(".agent-hero .agent-mark-hero")).toBeTruthy();
+    expect(el.querySelector(".agent-turn")).toBeNull();
     expect(el.classList.contains("is-reading")).toBe(false);
   });
 
@@ -388,6 +427,36 @@ describe("agent chat page: one conversation", () => {
     expect(clear.disabled).toBe(false);
   });
 
+  it("thinking: the avatar's layers lift and two shimmering lines hold the answer's place", async () => {
+    /** @type {(v: any) => void} */
+    let resolve = () => {};
+    const ask = vi.fn(() => new Promise((r) => (resolve = r)));
+    const { el, input, askBtn } = setup({ ask });
+    input.value = "q";
+    input.dispatchEvent(new Event("input"));
+    askBtn.click();
+    await flush();
+    const avatar = /** @type {HTMLElement} */ (
+      el.querySelector(".agent-row-agent > .agent-avatar")
+    );
+    expect(avatar.classList.contains("is-thinking")).toBe(true);
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar.querySelector("g.agent-layer-top")).toBeTruthy();
+    expect(avatar.querySelector("g.agent-layer-mid")).toBeTruthy();
+    const msg = /** @type {HTMLElement} */ (el.querySelector(".agent-msg-agent"));
+    expect(msg.classList.contains("is-pending")).toBe(true);
+    const bars = [...msg.querySelectorAll(".agent-bars .agent-bar")];
+    expect(bars).toHaveLength(2);
+    bars.forEach((b) => expect(b.classList.contains("is-moving")).toBe(true));
+    expect(msg.querySelector(".agent-bars")?.getAttribute("aria-hidden")).toBe("true");
+    expect(el.querySelector("canvas")).toBeNull();
+    resolve(reply("done"));
+    await flush();
+    expect(avatar.classList.contains("is-thinking")).toBe(false);
+    expect(msg.classList.contains("is-pending")).toBe(false);
+    expect(msg.querySelector(".agent-bar")).toBeNull();
+  });
+
   it("Enter sends, Shift+Enter does not", async () => {
     const { ask, input } = setup();
     input.value = "q";
@@ -406,51 +475,62 @@ describe("agent chat page: one conversation", () => {
     expect(el.querySelector(".agent-msg-user .agent-msg-text")?.textContent).toBe("kept");
   });
 
-  it("is accessible: labelled question box, 500-char cap, decorative canvases", () => {
+  it("is accessible: labelled question box, 500-char cap, decorative marks", () => {
     const { el, input } = setup();
     expect(input.getAttribute("aria-label")).toBe("Your question");
     expect(input.getAttribute("maxlength")).toBe("500");
-    expect(el.querySelector(".agent-dock, canvas.agent-globe")?.getAttribute("aria-hidden")).toBe(
-      "true",
+    el.querySelectorAll(".agent-mark").forEach((m) =>
+      expect(m.getAttribute("aria-hidden")).toBe("true"),
+    );
+    el.querySelectorAll("svg.agent-layers").forEach((s) =>
+      expect(s.getAttribute("aria-hidden")).toBe("true"),
     );
   });
 });
 
 describe("agent chat: reduced motion", () => {
-  it("no word animation, no loop: the answer appears at once and the globe is still", async () => {
-    const raf = vi.fn(() => 1);
-    const { el, input, askBtn } = setup({ reducedMotion: true, raf });
-    expect(el.isAnimating()).toBe(false);
+  it("nothing lifts, shimmers, breathes or rises: the motion classes are never added", async () => {
+    /** @type {(v: any) => void} */
+    let resolve = () => {};
+    const ask = vi.fn(() => new Promise((r) => (resolve = r)));
+    const raf = vi.spyOn(window, "requestAnimationFrame");
+    const { el, input, askBtn } = setup({ reducedMotion: true, ask });
+    expect(el.classList.contains("is-still")).toBe(true);
+    expect(el.querySelector(".agent-mark-hero")?.classList.contains("is-breathing")).toBe(false);
     input.value = "q";
     input.dispatchEvent(new Event("input"));
     askBtn.click();
     await flush();
-    // No timers advanced: everything is already there.
-    expect(el.querySelector(".agent-w")).toBeNull();
-    expect(el.querySelector(".agent-cursor")).toBeNull();
+    // Searching: the placeholder lines are there, but nothing moves.
+    expect(el.querySelectorAll(".agent-bar")).toHaveLength(2);
+    expect(el.querySelector(".agent-bar.is-moving")).toBeNull();
+    expect(el.querySelector(".agent-avatar.is-thinking")).toBeNull();
+    resolve(reply("They target cold-chain firms.\n- Founder-led\n- Price per site"));
+    await flush();
+    // No timers advanced: everything is already there, still.
     expect([...el.querySelectorAll(".agent-answer li")].map((li) => li.textContent)).toEqual([
       "Founder-led",
       "Price per site",
     ]);
     expect(el.querySelector(".agent-msg-foot")).toBeTruthy();
+    expect(el.querySelector(".agent-rise")).toBeNull();
     expect(raf).not.toHaveBeenCalled();
-    expect(el.isAnimating()).toBe(false);
+    raf.mockRestore();
   });
 
   it("follows prefers-reduced-motion when not told otherwise", async () => {
     const mm = vi
       .spyOn(window, "matchMedia")
       .mockImplementation((q) => /** @type {*} */ ({ matches: q.includes("reduce"), media: q }));
-    const raf = vi.fn(() => 1);
     const store = createAgentStore();
     const el = createAgentChat({
       ask: vi.fn(async () => reply("Lead.")),
       store,
-      raf,
       clipboard: null,
     });
     document.body.replaceChildren(el);
-    expect(raf).not.toHaveBeenCalled();
+    expect(el.classList.contains("is-still")).toBe(true);
+    expect(el.querySelector(".agent-mark-hero")?.classList.contains("is-breathing")).toBe(false);
     mm.mockRestore();
   });
 });

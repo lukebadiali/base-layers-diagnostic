@@ -3003,7 +3003,7 @@ import {
     ]).then(([view, cloud]) => view.createAgentChat({ ask: cloud.knowledgeAsk }));
     void agentChatPromise.then((chat) => {
       slot.replaceChildren(chat);
-      // After attaching, so the globe sees it is on screen again.
+      // After attaching, so a finished answer can play its rise on screen.
       chat.update({});
       chat.restoreFocus();
     });

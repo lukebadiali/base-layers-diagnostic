@@ -191,7 +191,8 @@ export { bulletItems };
 export function sourceLabel(s) {
   return (
     (s.clientName ? `${s.clientName} · ` : "") +
-    `${pillarLabel(s.pillar)} · ${s.sessionName || "session"} · ${s.sessionDate}`
+    // Documents may have no pillar (live check, 11 Dec 2026: "Pillar null").
+    `${s.pillar ? pillarLabel(s.pillar) : "Document"} · ${s.sessionName || "session"} · ${s.sessionDate}`
   );
 }
 
@@ -292,7 +293,7 @@ export function versionsTable(versions, h = defaultH) {
           h("td", {}, v.uploadedAt ? when(v.uploadedAt) : "—"),
           h("td", {}, v.sourceFileName || "—"),
           h("td", {}, v.sessionDate || "—"),
-          h("td", {}, v.uploadedBy || "—"),
+          h("td", {}, v.uploadedByName || v.uploadedBy || "—"),
           h("td", {}, v.supersededAt ? when(v.supersededAt) : "Current"),
         ]),
       ),

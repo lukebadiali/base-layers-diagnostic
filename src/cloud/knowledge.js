@@ -22,9 +22,9 @@ const adminCallable = httpsCallable(functions, "knowledgeAdmin", { timeout: 130_
  *   status: "processing" | "succeeded" | "failed", startedAt: string, finishedAt?: string,
  *   pillar?: string, sessionDate?: string, chunks?: number, replacedChunks?: number, error?: string,
  *   kind?: IngestKind, title?: string, recordId?: string }} UploadRow
- * @typedef {{ clientName?: string, pillar: string, sessionName: string, sessionDate: string }} AskSource
+ * @typedef {{ clientName?: string, pillar: string | null, kind?: "document" | "session_form", sessionName: string, sessionDate: string }} AskSource
  * @typedef {{ uploadId: string, sourceFileName: string, sessionDate?: string, uploadedAt: string,
- *   uploadedBy: string, chunkCount: number, supersededAt?: string }} RecordVersion
+ *   uploadedBy: string, uploadedByName?: string, chunkCount: number, supersededAt?: string }} RecordVersion
  * @typedef {{ pillar: string, pillarName: string, status: "current" | "archived", sessionDate: string,
  *   sessionName: string, sourceFileName: string, uploadedAt: string, chunkCount: number,
  *   recordId?: string, kind?: IngestKind, title?: string, versions?: RecordVersion[],

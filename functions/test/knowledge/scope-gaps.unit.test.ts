@@ -324,6 +324,23 @@ describe("version history", () => {
     await expect(adminCall(internal, { action: "listVersions", recordId: "org-nw__9" })).rejects.toMatchObject({ code: "not-found" });
   });
 
+  it("versions name the uploader from users/{uid} when known, and keep the id otherwise", async () => {
+    await form("org-nw", "northwind-p1-v1.docx");
+    const uid = (fake.col(RECORDS_COLLECTION).get("org-nw__1") as { uploadedBy: string }).uploadedBy;
+    fake.col("users").set(uid, { name: "Jane Francis", email: "jane@example.com" });
+    const { versions } = (await adminCall(internal, { action: "listVersions", recordId: "org-nw__1" })) as {
+      versions: Array<{ uploadedBy: string; uploadedByName?: string }>;
+    };
+    expect(versions[0]).toMatchObject({ uploadedBy: uid, uploadedByName: "Jane Francis" });
+    const c = await handleCoverage(deps, internal, { orgId: "org-nw" });
+    expect(c.pillars[0].versions[0].uploadedByName).toBe("Jane Francis");
+    fake.col("users").delete(uid);
+    const again = (await adminCall(internal, { action: "listVersions", recordId: "org-nw__1" })) as {
+      versions: Array<{ uploadedByName?: string }>;
+    };
+    expect(again.versions[0].uploadedByName).toBeUndefined();
+  });
+
   it("a record written before versions existed is read as one version, and its chunks are superseded on replace", async () => {
     await form("org-nw", "northwind-p1-v1.docx");
     // Make it look like a pre-scope-gaps record: no versions, no recordId on chunks.

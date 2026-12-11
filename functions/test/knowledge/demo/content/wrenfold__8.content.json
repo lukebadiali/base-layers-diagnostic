@@ -1,0 +1,81 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "8",
+  "pillarField": "Pillar 8: Partnerships & Channel Development",
+  "date": "02/11/2026",
+  "sessionName": "Pillar 8 - Partners for the FM move",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the partnerships session with Martin and Fiona. With no partnerships manager (as decided at the Review), Martin owns partner relationships. The team agreed a referral-only channel, a co-marketing webinar with Kelvane Rostering, a joint 'software plus operating model' offer and a target list of partners. Paying referral fees was rejected and partner onboarding is still open.",
+  "discussion": [
+    {
+      "topic": "Rostering software vendors",
+      "keyPoints": "Kelvane Rostering, a UK rostering software vendor with around 40 FM clients, has twice referred clients whose software roll-out stalled. Martin's view: when software fails, it is usually the operating model."
+    },
+    {
+      "topic": "Recruitment agencies",
+      "keyPoints": "Agencies are a conflict: Wrenfold Pell's work cuts agency spend."
+    },
+    {
+      "topic": "Other partners",
+      "keyPoints": "Employee benefits providers and interim executive search firms meet the same COOs and Chief People Officers."
+    },
+    {
+      "topic": "Fees",
+      "keyPoints": "Challenge raised by Fiona: paying referral fees could look like a conflict to housing association clients bound by procurement rules."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Executive relationships",
+      "recommendation": "Martin meets the CEOs of Kelvane Rostering and one other rostering vendor before Christmas.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Channel strategy",
+      "recommendation": "Partners are a referral channel only; Wrenfold Pell does not resell software.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Strategic alliances (co-sell and co-market)",
+      "recommendation": "Run a joint webinar with Kelvane Rostering in Q1 2027 on why rostering roll-outs stall.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Partner onboarding and enablement",
+      "recommendation": "Give partners a short briefing pack and a referral form.",
+      "agreed": "Pending. Wait until two partners are signed"
+    },
+    {
+      "area": "Revenue share structures",
+      "recommendation": "Pay partners a 10% referral fee on introduced projects.",
+      "agreed": "No. Reciprocal referrals only, no fees"
+    },
+    {
+      "area": "Ecosystem development",
+      "recommendation": "Build a list of 15 potential partners across rostering software, employee benefits and interim executive search.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Joint value propositions",
+      "recommendation": "A joint 'software plus operating model' offer with Kelvane for FM clients whose roll-out has stalled.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Book the Kelvane CEO meeting",
+      "owner": "Martin Ashdown",
+      "due": "20/11/2026"
+    }
+  ],
+  "nextDate": "TBC",
+  "nextFocus": "Pillar 9: retained clients and expansion.",
+  "nextPreparation": "Fiona to bring the top 10 client list with revenue history."
+}

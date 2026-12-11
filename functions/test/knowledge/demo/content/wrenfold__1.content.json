@@ -1,0 +1,81 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "1",
+  "pillarField": "Pillar 1: Strategy, ICP & Market Positioning",
+  "date": "14/09/2026",
+  "sessionName": "Pillar 1 - New segment, ICP and the entry offer",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the strategy session with Martin and Fiona. The team chose facilities management and outsourced support services as the new segment, alongside social housing, and agreed an ideal client profile, a 'frontline workforce specialists' position and a fixed-fee 6-week Workforce Health Check at £18,500 as the entry offer. Bidding against the Big Four on large FM tenders was rejected for now.",
+  "discussion": [
+    {
+      "topic": "Segment options",
+      "keyPoints": "Three options were compared: facilities management (FM) and outsourced support services, logistics and warehousing, and NHS trusts. FM won: large frontline workforces, agency spend of 8% to 15% of labour cost and the same problems Wrenfold Pell solves in housing repairs teams."
+    },
+    {
+      "topic": "Credentials in FM",
+      "keyPoints": "Wrenfold Pell has done three FM projects. One, for a £400m-revenue FM provider, cut agency spend by 19% in nine months."
+    },
+    {
+      "topic": "Competitors",
+      "keyPoints": "The Big Four people advisory teams are seen as too expensive and slow for mid-size FM firms. Workforce management software vendors claim to fix the same problem with technology. Martin's view: work with the software vendors, not against them."
+    },
+    {
+      "topic": "Credibility",
+      "keyPoints": "Challenge raised by Fiona: the team speaks the language of housing (voids, repairs, tenant satisfaction) and may not be credible with FM operators straight away."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Ideal Customer Profile",
+      "recommendation": "UK FM and outsourced support services companies with £80m to £600m revenue, 500 to 5,000 frontline staff and agency spend above 8% of labour cost. Buyers are the COO and the HR Director or Chief People Officer, with the CFO as economic buyer.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Market segmentation",
+      "recommendation": "Two segments: social housing associations with 10,000 or more homes (keep) and FM and outsourced support services (new). Logistics is parked until 2028.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Positioning and differentiation",
+      "recommendation": "Position Wrenfold Pell as 'the frontline workforce specialists': operations and people consultants on the same team.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Category framing",
+      "recommendation": "Describe the work as 'frontline workforce productivity' rather than 'HR consulting' or 'operations consulting'.",
+      "agreed": "Pending. Sam to test the wording with five clients"
+    },
+    {
+      "area": "Competitive landscape",
+      "recommendation": "Bid against the Big Four on the two large FM outsourcers' workforce reviews due out this year.",
+      "agreed": "No. Not until Wrenfold Pell has two FM case studies"
+    },
+    {
+      "area": "Commercial strategy",
+      "recommendation": "FM to be 25% of new sales by FY28, up from 6% in FY26.",
+      "agreed": "Yes. Martin to confirm with the board"
+    },
+    {
+      "area": "Pricing and value",
+      "recommendation": "Lead with a fixed-fee 6-week Workforce Health Check at £18,500 as the entry offer for FM clients.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Write the Workforce Health Check scope",
+      "owner": "Fiona Pell",
+      "due": "18/09/2026"
+    }
+  ],
+  "nextDate": "21/09/2026",
+  "nextFocus": "Pillar 2: the value proposition and proof for FM buyers.",
+  "nextPreparation": "Fiona to bring the outcome numbers from the last 20 projects."
+}

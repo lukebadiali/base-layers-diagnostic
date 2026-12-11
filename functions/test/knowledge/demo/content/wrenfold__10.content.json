@@ -1,0 +1,91 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "10",
+  "pillarField": "Pillar 10: Financial & Commercial Modelling",
+  "date": "16/11/2026",
+  "sessionName": "Pillar 10 - Revenue model, pricing and the FY29 plan",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the commercial modelling session with Martin and Fiona. The margin data showed the Workforce Health Check loses money at £18,500, so its price rises to £24,000 from 1 January 2027, replacing the Pillar 1 price agreed on 14 September. The team agreed a 35% recurring revenue target, a 45% project margin floor, scenarios to FY29 and an exit plan. Hiring six consultants in FY27 was rejected; principal sales commission is still being modelled.",
+  "discussion": [
+    {
+      "topic": "Where the business is",
+      "keyPoints": "FY26: £6.8m revenue, 14% EBITDA, 9% recurring revenue. Target: £10m revenue and 20% EBITDA by FY29."
+    },
+    {
+      "topic": "Health Check economics",
+      "keyPoints": "The 6-week Health Check takes about 34 consultant days. At £18,500 that is about £544 a day against a standard rate of £1,050. Fiona's view: it is a loss leader that is losing too much."
+    },
+    {
+      "topic": "Hiring",
+      "keyPoints": "Martin wanted six new consultants in FY27. Challenge raised by Fiona: hiring ahead of signed work is what caused the bench problem in FY26."
+    },
+    {
+      "topic": "Founders' plans",
+      "keyPoints": "Martin and Fiona may want to sell in 2030 or 2031. A buyer will pay more for recurring revenue and lower housing concentration."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Revenue model",
+      "recommendation": "Grow recurring revenue from Workforce Partner retainers to 35% of revenue by FY29, from 9% today.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Pricing and packaging",
+      "recommendation": "Raise the Workforce Health Check from £18,500 to £24,000 from 1 January 2027, replacing the price agreed in Pillar 1 on 14 September. 50% of the fee is credited against a full programme signed within 60 days.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Unit economics",
+      "recommendation": "Track cost of sale and gross margin per engagement in HubSpot and Xero.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Margin and profitability",
+      "recommendation": "Set a project gross margin floor of 45%; anything lower needs founder sign-off.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Sales compensation",
+      "recommendation": "Pay principal consultants 5% of first-year fees on work they originate.",
+      "agreed": "Pending. Fiona to model the cost"
+    },
+    {
+      "area": "Forecasting and scenarios",
+      "recommendation": "Model three scenarios to FY29 (£8.5m, £10m and £11.5m revenue) with hiring linked to each.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Growth vs efficiency",
+      "recommendation": "Hire six consultants in FY27.",
+      "agreed": "No. Four, and only against signed work"
+    },
+    {
+      "area": "Exit growth strategy",
+      "recommendation": "Prepare for a sale in 2030 or 2031: recurring revenue above 30%, no client above 10% of revenue and housing below 50%.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Update the Health Check one-pager and SOW to £24,000",
+      "owner": "Sam Kerrigan",
+      "due": "04/12/2026"
+    },
+    {
+      "action": "Model principal commission cost",
+      "owner": "Fiona Pell",
+      "due": "27/11/2026"
+    }
+  ],
+  "nextDate": "08/12/2026 (quarterly progress review)",
+  "nextFocus": "Quarterly progress review across all ten layers.",
+  "nextPreparation": "Weekly revenue dashboard live in HubSpot; Workforce Partner offers sent to the first three clients; updated Health Check materials."
+}

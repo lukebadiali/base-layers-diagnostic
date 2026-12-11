@@ -323,6 +323,10 @@ function pillarLabel(p) {
  * }} KnowledgeAdminPanel
  */
 
+/** How long to wait for the server's log after a transport error: the ingest limit is 540s. */
+export const RECONCILE_MS = 560_000;
+export const RECONCILE_POLL_MS = 5_000;
+
 /**
  * @param {KnowledgeAdminDeps} deps
  * @returns {KnowledgeAdminPanel}
@@ -1139,6 +1143,41 @@ export function createKnowledgeAdminPanel(deps) {
   const toast = (level, message) =>
     (deps.notify ?? defaultNotify)(/** @type {*} */ (level), message);
 
+  /**
+   * Errors that say nothing about the upload itself (timeouts, gateway
+   * errors), as opposed to the server refusing the file.
+   * @param {unknown} err
+   */
+  function isTransportError(err) {
+    const code = String((err && /** @type {*} */ (err).code) || "");
+    // The live 60s cut-off surfaced as "unknown"; refusals carry their own codes.
+    return /(internal|unknown|deadline-exceeded|unavailable)$/.test(code);
+  }
+
+  /**
+   * Wait for the server's upload log to settle this job's file: the newest
+   * row for the same client and file name started since the job did.
+   * @param {{ orgId: string, fileName: string, started?: number }} job
+   * @returns {Promise<UploadRow | null>}
+   */
+  async function reconcile(job) {
+    const since = (job.started ?? Date.now()) - 15_000;
+    const deadline = Date.now() + RECONCILE_MS;
+    while (Date.now() < deadline) {
+      try {
+        const rows = await deps.listUploads({ orgId: job.orgId });
+        const row = rows.find(
+          (r) => r.fileName === job.fileName && Date.parse(r.startedAt) >= since,
+        );
+        if (row && row.status !== "processing") return row;
+      } catch {
+        // keep waiting; a failed read is not an answer
+      }
+      await new Promise((res) => setTimeout(res, RECONCILE_POLL_MS));
+    }
+    return null;
+  }
+
   async function drain() {
     if (draining) return;
     draining = true;
@@ -1180,12 +1219,31 @@ export function createKnowledgeAdminPanel(deps) {
             uploadMsg.replaceChildren(h("div", { class: "knowledge-ok" }, text));
           }
         } catch (err) {
-          const reason = (err && /** @type {*} */ (err).message) || "Upload failed.";
-          job.status = "failed";
-          job.message = reason;
-          toast("error", `${jobLabel(job)} for ${job.name} didn't upload: ${reason}`);
-          if (job.orgId === orgId()) {
-            uploadMsg.replaceChildren(h("div", { class: "auth-error" }, reason));
+          // A long upload outlives Hosting's 60s request limit: the browser
+          // gets an error while the server carries on and finishes (live
+          // check, 11 Dec 2026). Before calling it failed, ask the server's
+          // upload log what really happened to this file.
+          const settled = isTransportError(err) ? await reconcile(job) : null;
+          if (settled && settled.status === "succeeded") {
+            const text = `${jobLabel(job)} is now live for ${job.name}.`;
+            job.status = "live";
+            job.message = text;
+            job.fileBase64 = "";
+            toast("success", text);
+            if (job.orgId === orgId()) {
+              uploadMsg.replaceChildren(h("div", { class: "knowledge-ok" }, text));
+            }
+          } else {
+            const reason =
+              (settled && settled.status === "failed" && settled.error) ||
+              (err && /** @type {*} */ (err).message) ||
+              "Upload failed.";
+            job.status = "failed";
+            job.message = reason;
+            toast("error", `${jobLabel(job)} for ${job.name} didn't upload: ${reason}`);
+            if (job.orgId === orgId()) {
+              uploadMsg.replaceChildren(h("div", { class: "auth-error" }, reason));
+            }
           }
         }
         job.finished = Date.now();

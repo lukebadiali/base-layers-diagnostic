@@ -1,0 +1,97 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "2",
+  "pillarField": "Pillar 2: Value Proposition & Commercial Narrative",
+  "date": "21/09/2026",
+  "sessionName": "Pillar 2 - Founder value proposition and proof",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the value proposition session with Charlotte, Adrian and Priya. Charlotte confirmed investment committee approved the 40% proprietary target. The team agreed a founder-facing proposition built on people, growth and certainty, backed by Beaconfield's numbers, and agreed to replace the 38-slide fund deck with an 8-page founder pack. Named case studies were ruled out for now.",
+  "discussion": [
+    {
+      "topic": "What founders worry about",
+      "keyPoints": "The five founders interviewed in the audit worried most about their staff, their brand, whether the earn-out would be fair, and losing control of decisions. Charlotte's view: founders do not care about IRR, and the current deck leads with it."
+    },
+    {
+      "topic": "Beaconfield as proof",
+      "keyPoints": "Since 2023 Beaconfield has grown revenue from £18m to £41m through 9 bolt-ons, kept 92% of acquired staff after 12 months, and two bolt-on founders now sit on the platform board. Average time from heads of terms to completion was 14 weeks."
+    },
+    {
+      "topic": "Different founders, different language",
+      "keyPoints": "Water hygiene and testing founders are often technical (microbiologists, engineers) and care about accreditation and regulation; fire and security founders are operators who care about their engineers and customers."
+    },
+    {
+      "topic": "The current deck",
+      "keyPoints": "The fund deck runs to 38 slides. Adrian said founders read three of them. Challenge raised by Priya: LPs and founders currently get the same deck."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Core value proposition",
+      "recommendation": "Lead with: 'Keep your name, your people and your say. We bring the platform, the buying power and the capital to grow what you built.'",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Quantified value",
+      "recommendation": "Quote Beaconfield's growth from £18m to £41m revenue, 92% staff retention after 12 months and a 14-week average from heads of terms to completion.",
+      "agreed": "Yes. Priya to verify the 14 weeks against the deal log"
+    },
+    {
+      "area": "Differentiation",
+      "recommendation": "Offer every bolt-on founder an optional seat on the platform board for two years.",
+      "agreed": "Pending. Platform CEOs to be consulted"
+    },
+    {
+      "area": "Why change and why now",
+      "recommendation": "Use the tightening compliance regime, consolidation among buyers and founder succession (median founder age in the three segments is 58) as the reasons to talk now.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Messaging hierarchy",
+      "recommendation": "One headline, three message pillars (people, growth, certainty) and one proof point under each.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "ICP and persona variants",
+      "recommendation": "Write two variants: one for founder-operators in fire and security, and one for technical founders in water hygiene testing.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Objection pre-emption",
+      "recommendation": "Answer 'private equity will strip costs' with Beaconfield's record of no redundancies at any of its 9 bolt-ons.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Case studies and proof",
+      "recommendation": "Publish two named case studies, starting with Pennine Fire Protection, Beaconfield's first bolt-on.",
+      "agreed": "No. Pennine's founder has not agreed to be named; use anonymised versions"
+    },
+    {
+      "area": "Sales materials",
+      "recommendation": "Replace the 38-slide fund deck with an 8-page founder pack for first meetings, ready by 19 October.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Draft the 8-page founder pack",
+      "owner": "George Berrington",
+      "due": "12/10/2026"
+    },
+    {
+      "action": "Write two anonymised case studies",
+      "owner": "Priya Raman",
+      "due": "05/10/2026"
+    }
+  ],
+  "nextDate": "28/09/2026",
+  "nextFocus": "Pillar 3: the proprietary origination engine and outreach plan.",
+  "nextPreparation": "Priya to size the target universe in the three segments; Adrian to tag his 140 relationships by segment."
+}

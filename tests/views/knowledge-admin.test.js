@@ -1196,3 +1196,70 @@ describe("help", () => {
     expect(help.getAttribute("aria-label")).toBe("Help: client knowledge agent");
   });
 });
+
+describe("upload that outlives the 60s Hosting limit (live check, 11 Dec 2026)", () => {
+  it("checks the server's upload log and marks the job live when the server finished", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const startedAt = new Date().toISOString();
+      const listUploads = vi
+        .fn()
+        .mockResolvedValueOnce([]) // on open
+        .mockResolvedValue([
+          {
+            id: "u1",
+            orgId: "org-nw",
+            clientName: "Northwind",
+            fileName: "slow.docx",
+            uploadedBy: "u",
+            status: "succeeded",
+            startedAt,
+          },
+        ]);
+      const { el } = setup({
+        listUploads,
+        ingest: vi.fn(async () => {
+          throw Object.assign(new Error("unknown"), { code: "functions/unknown" });
+        }),
+      });
+      chooseFile(el, new File(["PK"], "slow.docx"));
+      button(el, "Upload form").click();
+      await vi.waitFor(() =>
+        expect(el.querySelector(".knowledge-msg .knowledge-ok")?.textContent).toMatch(
+          /is now live/,
+        ),
+      );
+      expect(el.querySelector(".knowledge-msg .auth-error")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the server's own error when the log says the upload failed", async () => {
+    const startedAt = new Date().toISOString();
+    const { el } = setup({
+      listUploads: vi.fn(async () => [
+        {
+          id: "u2",
+          orgId: "org-nw",
+          clientName: "Northwind",
+          fileName: "bad.docx",
+          uploadedBy: "u",
+          status: "failed",
+          startedAt,
+          error: "Date field is empty",
+        },
+      ]),
+      ingest: vi.fn(async () => {
+        throw Object.assign(new Error("internal"), { code: "functions/internal" });
+      }),
+    });
+    chooseFile(el, new File(["PK"], "bad.docx"));
+    button(el, "Upload form").click();
+    await vi.waitFor(() =>
+      expect(el.querySelector(".knowledge-msg .auth-error")?.textContent).toMatch(
+        /Date field is empty/,
+      ),
+    );
+  });
+});

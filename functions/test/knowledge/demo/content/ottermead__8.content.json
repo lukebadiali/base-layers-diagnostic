@@ -1,0 +1,86 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "8",
+  "pillarField": "Pillar 8: Partnerships & Channel Development",
+  "date": "02/11/2026",
+  "sessionName": "Pillar 8 - Introducer network and strategic alliances",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Luke Badiali led the partnerships session with Charlotte and Adrian. The team agreed two introducer channels (regional accountancy firms and specialist insurance brokers), named partner ownership of the top corporate finance relationships, a one-page introducer brief and joint pitching with the Beaconfield CEO. A percentage finder's fee was rejected in favour of a fixed fee.",
+  "discussion": [
+    {
+      "topic": "Corporate finance firms",
+      "keyPoints": "The 24 adviser-led bolt-ons came from 9 corporate finance firms, and 3 of those firms brought 15 of them. Charlotte said nobody at Ottermead formally owns those relationships."
+    },
+    {
+      "topic": "Accountants and brokers",
+      "keyPoints": "4 of the 7 proprietary deals came through the founder's accountant. Adrian said specialist insurance brokers who cover fire and security businesses know every owner in their region."
+    },
+    {
+      "topic": "Fees",
+      "keyPoints": "Challenge raised by Charlotte: introducer fees can look like Ottermead is buying deals, and LPs ask about them. She is open to a fixed fee."
+    },
+    {
+      "topic": "Beaconfield's network",
+      "keyPoints": "Beaconfield's suppliers and distributors see the smaller fire businesses every week."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Executive relationships",
+      "recommendation": "Charlotte and Adrian each own named relationships with the three corporate finance firms that brought 15 deals, with a lunch every quarter.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Channel strategy",
+      "recommendation": "Build two introducer channels: 12 regional accountancy firms and 4 specialist insurance brokers.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Strategic alliances (co-sell and co-market)",
+      "recommendation": "Co-host the regional founder dinners with a mid-market law firm that advises founders on succession.",
+      "agreed": "Pending. Charlotte to approach two firms"
+    },
+    {
+      "area": "Partner onboarding and enablement",
+      "recommendation": "Give every introducer a one-page brief with the bolt-on profile and the three current target segments (fire and life safety, security systems integration, lift and pressure-system inspection).",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Revenue share structures",
+      "recommendation": "Pay introducers 1% of enterprise value on completed proprietary bolt-ons, capped at £75,000.",
+      "agreed": "No. A fixed £25,000 introduction fee on completion instead"
+    },
+    {
+      "area": "Ecosystem development",
+      "recommendation": "Ask Beaconfield's top 10 suppliers and distributors to introduce owners of smaller fire businesses.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Joint value propositions",
+      "recommendation": "The Beaconfield CEO joins the second meeting with every fire and life safety founder.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Draft the one-page introducer brief",
+      "owner": "Luke Badiali",
+      "due": "06/11/2026"
+    },
+    {
+      "action": "Shortlist the 12 accountancy firms",
+      "owner": "Adrian Holt",
+      "due": "13/11/2026"
+    }
+  ],
+  "nextDate": "09/11/2026",
+  "nextFocus": "Pillar 9: founders who have sold to Ottermead, and LPs.",
+  "nextPreparation": "Priya to share the founder survey results."
+}

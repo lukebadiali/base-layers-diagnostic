@@ -1,0 +1,87 @@
+{
+  "client": "Ottermead Capital Partners",
+  "clientField": "DEMO - Ottermead Capital Partners",
+  "pillar": "3",
+  "pillarField": "Pillar 3: Demand Generation & Behavioural Drivers",
+  "date": "28/09/2026",
+  "sessionName": "Pillar 3 - Proprietary origination engine",
+  "attendees": [
+    "George Berrington (BeDeveloped)",
+    "Charlotte Fenwick (Managing Partner)",
+    "Adrian Holt (Partner, Head of Origination)",
+    "Priya Raman (Investment Director)"
+  ],
+  "lead": "George Berrington",
+  "capturedBy": "George Berrington",
+  "summary": "George Berrington led the origination session with Charlotte, Adrian and Priya. Priya sized the universe at 412 companies that fit the Pillar 1 profile. The team agreed a tiered outreach model, a lead score, regional founder dinners and the signals to watch. Charlotte agreed to hire an origination associate. Adding phone calls to Tier A was rejected.",
+  "discussion": [
+    {
+      "topic": "Size of the universe",
+      "keyPoints": "Priya's list has 1,140 UK companies in the three segments, of which 412 fit the profile: 198 fire and life safety, 96 water hygiene testing and 118 security systems integration. Adrian already knows 61 of them."
+    },
+    {
+      "topic": "How outreach works today",
+      "keyPoints": "Partners send occasional letters when they have time; the reply rate is about 4%. There is no follow-up sequence and nobody owns it."
+    },
+    {
+      "topic": "What worked before",
+      "keyPoints": "Two regional founder dinners in 2024 led directly to two completed bolt-ons. Beaconfield's annual customer day also brings in owners of smaller fire businesses."
+    },
+    {
+      "topic": "Capacity",
+      "keyPoints": "Challenge raised by Charlotte: partner time is the constraint. Adrian proposed hiring an origination associate to run Tier B outreach; Charlotte agreed, at around £70,000 a year."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "Outbound prospecting",
+      "recommendation": "Split the 412 targets into Tier A (80 companies, partner letter and personal follow-up) and Tier B (332 companies, sequenced email and LinkedIn run by the new origination associate).",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Inbound demand and thought leadership",
+      "recommendation": "Publish a quarterly 'Compliance Services M&A Barometer' with deal volumes and multiples in the three segments.",
+      "agreed": "Pending. Depends on the agency budget"
+    },
+    {
+      "area": "ABM and ABS",
+      "recommendation": "Write a named account plan for the top 25 Tier A founders, covering relationship history, likely timing and who at Ottermead or Beaconfield knows them.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Buying intent signals",
+      "recommendation": "Watch for founder age 60 or over, Companies House filing changes, loss of a major contract, and job adverts for a finance director or general manager.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Event and community demand",
+      "recommendation": "Hold four regional founder dinners a year (Manchester, Leeds, Bristol and Birmingham), around 12 founders each, co-hosted with the Beaconfield CEO.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Lead qualification and scoring",
+      "recommendation": "Score every target 0 to 100 on EBITDA fit, recurring revenue share, founder age, segment and relationship warmth; only targets scoring 60 or more get partner time.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "Multi-channel sequencing",
+      "recommendation": "Add a phone call from the origination associate in week 2 of every Tier A approach.",
+      "agreed": "No. Partners want Tier A contact to stay personal; review in January"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Write the origination associate job description",
+      "owner": "Adrian Holt",
+      "due": "02/10/2026"
+    },
+    {
+      "action": "Book the first founder dinner (Manchester, November)",
+      "owner": "Charlotte Fenwick",
+      "due": "09/10/2026"
+    }
+  ],
+  "nextDate": "05/10/2026",
+  "nextFocus": "Pillar 4: how partners run founder meetings and take deals through to heads of terms.",
+  "nextPreparation": "Adrian to bring notes from his last three first meetings with founders."
+}

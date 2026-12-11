@@ -1,0 +1,103 @@
+{
+  "client": "Wrenfold Pell Consulting",
+  "clientField": "DEMO - Wrenfold Pell Consulting",
+  "pillar": "review",
+  "pillarField": "Review: 30-Day Commercial Audit",
+  "date": "07/09/2026",
+  "sessionName": "30-Day Commercial Audit - findings and priorities",
+  "attendees": [
+    "Luke Badiali (BeDeveloped)",
+    "George Berrington (BeDeveloped)",
+    "Martin Ashdown (Managing Director and Co-founder)",
+    "Fiona Pell (Client Services Director and Co-founder)",
+    "Sam Kerrigan (Head of Marketing)"
+  ],
+  "lead": "Luke Badiali",
+  "capturedBy": "Luke Badiali",
+  "summary": "Read-out of the 30-day commercial audit of Wrenfold Pell Consulting, led by Luke Badiali with George Berrington. BeDeveloped interviewed 19 people (both founders, 6 principal consultants, Sam, and 10 clients) and reviewed three years of proposals and fee data. Wrenfold Pell is a 40-person operations and people consultancy (Leeds and London, £6.8m revenue in FY26) that is heavily dependent on social housing associations bought through public frameworks. The founders want £10m revenue by FY29 and less reliance on one sector. New business stops whenever the consultants are busy delivering.",
+  "discussion": [
+    {
+      "topic": "Revenue concentration",
+      "keyPoints": "68% of FY26 revenue came from housing associations and the top 5 clients were 51% of revenue. Most of it is bought through two public procurement frameworks; one of them expires in March 2028. Martin's view: the business is one framework away from a bad year."
+    },
+    {
+      "topic": "Win rates",
+      "keyPoints": "Framework mini-competitions are won 24% of the time; direct approaches 46%. But only 9 direct proposals went out last year against 41 framework bids."
+    },
+    {
+      "topic": "Feast and famine",
+      "keyPoints": "Utilisation is 71%. The founders and principals sell and deliver, so business development stops when the bench is full. Fiona said Q2 FY26 had three consultants unbilled for six weeks."
+    },
+    {
+      "topic": "Audit scores by Base Layer",
+      "keyPoints": "Each layer was scored 1 to 5. Strongest: Customer Success, Retention & Expansion (4, with 83% of clients buying again). Weakest: Demand Generation (1), Partnerships & Channel Development (1) and Revenue Operations & Systems (2)."
+    }
+  ],
+  "recommendations": [
+    {
+      "area": "1. Strategy, ICP & Market Positioning",
+      "recommendation": "Choose one private-sector segment to grow alongside social housing.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "2. Value Proposition & Commercial Narrative",
+      "recommendation": "Quantify the outcomes of the last 20 projects so every proposal leads with numbers.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "3. Demand Generation & Behavioural Drivers",
+      "recommendation": "Build an always-on demand programme so new business does not stop when the bench is full.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "4. Sales Execution & Enablement",
+      "recommendation": "Train four principal consultants to sell, so Martin and Fiona are no longer the only people who close work.",
+      "agreed": "Pending. Fiona worried about delivery quality"
+    },
+    {
+      "area": "5. Pipeline Architecture & Conversion",
+      "recommendation": "Run one pipeline with agreed stage definitions, reviewed weekly.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "6. Revenue Operations & Systems",
+      "recommendation": "Move from Capsule CRM and spreadsheets to HubSpot.",
+      "agreed": "Pending. Cost to be checked"
+    },
+    {
+      "area": "7. Marketing Campaigning & Alignment",
+      "recommendation": "Sam owns a 12-month marketing plan agreed with the founders.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "8. Partnerships & Channel Development",
+      "recommendation": "Appoint a dedicated partnerships manager.",
+      "agreed": "No. No budget this year; the founders will own partnerships"
+    },
+    {
+      "area": "9. Customer Success, Retention & Expansion",
+      "recommendation": "Offer a retained advisory service to the top 10 clients.",
+      "agreed": "Yes"
+    },
+    {
+      "area": "10. Financial & Commercial Modelling",
+      "recommendation": "Track margin by engagement, not just utilisation.",
+      "agreed": "Yes"
+    }
+  ],
+  "actions": [
+    {
+      "action": "Pull outcome data from the last 20 projects",
+      "owner": "Fiona Pell",
+      "due": "11/09/2026"
+    },
+    {
+      "action": "List candidate private-sector segments with any past work in each",
+      "owner": "Martin Ashdown",
+      "due": "11/09/2026"
+    }
+  ],
+  "nextDate": "14/09/2026",
+  "nextFocus": "Pillar 1: which private-sector segment, the ideal client profile and an entry offer.",
+  "nextPreparation": "Martin to bring the segment list; Fiona to bring the project outcome data."
+}

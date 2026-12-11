@@ -3,7 +3,7 @@
 // (retrieve.ts), so another client's material is never a candidate.
 
 import type { Firestore } from "firebase-admin/firestore";
-import type { AnswerFormat, Answerer } from "./answer";
+import type { AnswerFormat, Answerer, Turn } from "./answer";
 import type { Embedder } from "./embedder";
 import { rerankByKeywords, searchKnowledge, type SearchHit } from "./retrieve";
 import { coveredPillars, orgsWithKnowledge } from "./store";
@@ -23,6 +23,8 @@ export interface AskInput {
   format?: AnswerFormat;
   /** Staff only: return which sessions the answer drew on. Clients do not get sources (27 Oct call). */
   includeSources?: boolean;
+  /** Earlier turns of this conversation, oldest first. See standaloneQuestion. */
+  history?: Turn[];
 }
 
 export interface AskSource {
@@ -41,6 +43,33 @@ export interface AskResult {
   model: string;
   provider: string;
   sources?: AskSource[];
+  /**
+   * The question retrieval ran on, when a follow-up was rewritten to stand on
+   * its own. For the question log only: handlers.ts removes it from the reply.
+   */
+  standaloneQuestion?: string;
+}
+
+/**
+ * A follow-up ("and what about the second one?") rewritten into a question
+ * that stands on its own, for retrieval. History is user-supplied text: it only
+ * changes the search wording. It never selects an org (the caller's orgId is
+ * fixed before this runs and retrieval stays filtered by it) and it bypasses
+ * nothing. No history, no model call. Any failure or empty reply falls back to
+ * the question as typed: a rewrite never fails the ask.
+ */
+export async function standaloneQuestion(
+  answerer: Answerer,
+  input: { question: string; history?: Turn[]; clientName: string; scope?: "client" | "all" },
+): Promise<string> {
+  const history = input.history ?? [];
+  if (!history.length || !answerer.rewrite) return input.question;
+  try {
+    const rewritten = (await answerer.rewrite({ ...input, history })).trim();
+    return rewritten || input.question;
+  } catch {
+    return input.question;
+  }
 }
 
 /** 8 let overview chunks crowd out specific rows (eval, 17 Nov 2026). */
@@ -58,25 +87,38 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
   }
 
+  const history = input.history ?? [];
+  const query = await standaloneQuestion(deps.answerer, { question, history, clientName: input.clientName });
   const hits = await searchKnowledge(deps.db, deps.embedder, {
     orgId: input.orgId,
-    query: question,
+    query,
     pillar: input.pillar,
     limit: RETRIEVE_LIMIT,
   });
+  const rewritten = query !== question ? { standaloneQuestion: query } : {};
   if (!hits.length) {
-    return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
+    return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "", ...rewritten };
   }
 
+  // The model sees the question as typed plus the earlier turns, so it answers
+  // what the user asked; the excerpts were found with the standalone question.
   const { answer, answered, provider } = await deps.answerer.answer({
     question,
     clientName: input.clientName,
     hits,
     coveredPillars: covered,
     format: input.format ?? "bullets",
+    ...(history.length ? { history } : {}),
   });
 
-  const result: AskResult = { answer, answered, hitCount: hits.length, model: deps.answerer.model, provider };
+  const result: AskResult = {
+    answer,
+    answered,
+    hitCount: hits.length,
+    model: deps.answerer.model,
+    provider,
+    ...rewritten,
+  };
   if (input.includeSources && answered) {
     const seen = new Map<string, AskSource>();
     for (const h of hits) {
@@ -95,6 +137,7 @@ export const CROSS_CLIENT_LIMIT = 16;
 export interface AskAllInput {
   question: string;
   format?: AnswerFormat;
+  history?: Turn[];
 }
 
 /**
@@ -109,6 +152,14 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
   if (!question) throw new Error("question is required");
   const orgIds = await orgsWithKnowledge(deps.db);
   if (!orgIds.length) return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
+  const history = input.history ?? [];
+  const query = await standaloneQuestion(deps.answerer, {
+    question,
+    history,
+    clientName: "all clients",
+    scope: "all",
+  });
+  const rewritten = query !== question ? { standaloneQuestion: query } : {};
 
   const perClient = await Promise.all(
     orgIds.map(async (orgId): Promise<SearchHit[]> => {
@@ -119,14 +170,16 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
       if (typeof name !== "string" || !name.trim()) return [];
       const hits = await searchKnowledge(deps.db, deps.embedder, {
         orgId,
-        query: question,
+        query,
         limit: CROSS_CLIENT_PER_CLIENT,
       });
       return hits.map((h) => ({ ...h, clientName: name }));
     }),
   );
-  const hits = rerankByKeywords(question, perClient.flat()).slice(0, CROSS_CLIENT_LIMIT);
-  if (!hits.length) return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "" };
+  const hits = rerankByKeywords(query, perClient.flat()).slice(0, CROSS_CLIENT_LIMIT);
+  if (!hits.length) {
+    return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "", ...rewritten };
+  }
 
   const { answer, answered, provider } = await deps.answerer.answer({
     question,
@@ -135,8 +188,16 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
     coveredPillars: [],
     format: input.format ?? "bullets",
     scope: "all",
+    ...(history.length ? { history } : {}),
   });
-  const result: AskResult = { answer, answered, hitCount: hits.length, model: deps.answerer.model, provider };
+  const result: AskResult = {
+    answer,
+    answered,
+    hitCount: hits.length,
+    model: deps.answerer.model,
+    provider,
+    ...rewritten,
+  };
   if (answered) {
     const seen = new Map<string, AskSource>();
     for (const h of hits) {

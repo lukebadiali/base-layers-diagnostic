@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
+import type { Answerer, AnswerInput, RewriteInput } from "../../src/knowledge/answer";
 import type { Describer } from "../../src/knowledge/describer";
 import type { Embedder } from "../../src/knowledge/embedder";
 import { EMBEDDING_DIMENSIONS, type Description, type ParsedForm } from "../../src/knowledge/types";
@@ -186,4 +187,44 @@ export function stubDescriber(overrides: Partial<Description> = {}): Describer &
       return { description, provider: "test-provider" };
     },
   };
+}
+
+/**
+ * Deterministic answerer. Records every answer and rewrite request. The rewrite
+ * returns `rewriteTo` (or the question unchanged), throws when `rewriteFail`,
+ * and is absent altogether when created with { rewrite: false }.
+ */
+export type StubAnswerer = Answerer & {
+  seen: AnswerInput[];
+  rewrites: RewriteInput[];
+  fail: boolean;
+  answered: boolean;
+  rewriteTo?: string;
+  rewriteFail: boolean;
+};
+
+export function stubAnswerer(opts: { rewrite?: boolean } = {}): StubAnswerer {
+  const a: StubAnswerer = {
+    model: "test-answerer",
+    seen: [],
+    rewrites: [],
+    fail: false,
+    answered: true,
+    rewriteFail: false,
+    async answer(input) {
+      if (a.fail) throw new Error("upstream 503");
+      a.seen.push(input);
+      return a.answered
+        ? { answer: "- grounded answer", answered: true, provider: "test-provider" }
+        : { answer: "That hasn't been covered yet.", answered: false, provider: "test-provider" };
+    },
+  };
+  if (opts.rewrite !== false) {
+    a.rewrite = async (input) => {
+      a.rewrites.push(input);
+      if (a.rewriteFail) throw new Error("rewrite timed out");
+      return a.rewriteTo ?? input.question;
+    };
+  }
+  return a;
 }

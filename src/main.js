@@ -97,6 +97,7 @@ import { setRoute as routerSetRoute, renderRoute as routerRenderRoute } from "./
 // BeDeveloped staff" (admin OR internal). isStaff is the right predicate
 // at almost every site; see src/auth/role-predicates.js for the contract.
 import { isStaff, mfaEnrolmentRequiredForRole } from "./auth/role-predicates.js";
+import { knowledgeWidgetVisible } from "./auth/knowledge-gate.js";
 // Client-side 30-day session-age cap. Firebase's default persistence keeps
 // returning users signed in indefinitely; isSessionExpired gates the boot path
 // so a user whose last interactive sign-in is older than 30 days is bounced
@@ -1117,6 +1118,9 @@ import {
       renderRoadmap,
       renderFunnel,
       renderAdmin,
+      // Agent chat page: only in builds with VITE_KNOWLEDGE_ADMIN=1 (inline
+      // check, so Vite drops the page and its chunk from other builds).
+      renderAgent: import.meta.env.VITE_KNOWLEDGE_ADMIN === "1" ? renderAgent : undefined,
     });
   }
 
@@ -1577,10 +1581,23 @@ import {
     frag.appendChild(dashTop);
 
     // Client Knowledge Agent: "Ask about your sessions", client view only.
-    // The server decides what may be answered: a client gets their own org
-    // only (from their login) and nothing until client access is switched on.
-    // Staff previewing the client view ask for the org on screen.
-    if (import.meta.env.VITE_KNOWLEDGE_CLIENT === "1" && isClientView(user)) {
+    // Staff previewing the client view see it in VITE_KNOWLEDGE_ADMIN=1 builds;
+    // real clients only once VITE_KNOWLEDGE_CLIENT=1 (the client release, with
+    // knowledgeConfig/access { clientAccess: true }). The server decides what
+    // may be answered: a client gets their own org only (from their login) and
+    // nothing until client access is switched on. Staff previewing the client
+    // view ask for the org on screen.
+    // (The inline flag test lets Vite drop the widget chunk from builds with neither flag.)
+    if (
+      (import.meta.env.VITE_KNOWLEDGE_ADMIN === "1" ||
+        import.meta.env.VITE_KNOWLEDGE_CLIENT === "1") &&
+      knowledgeWidgetVisible({
+        clientView: isClientView(user),
+        staff: isStaff(user),
+        adminFlag: import.meta.env.VITE_KNOWLEDGE_ADMIN,
+        clientFlag: import.meta.env.VITE_KNOWLEDGE_CLIENT,
+      })
+    ) {
       const slot = h("div");
       frag.appendChild(slot);
       knowledgeWidgetModules ??= Promise.all([
@@ -2924,7 +2941,32 @@ import {
     return frag;
   }
 
-  /** Client-facing "Ask about your sessions" boxes, one per org (VITE_KNOWLEDGE_CLIENT=1 only). */
+  /** Agent chat page (the "Agent" tab), created once so conversations survive re-renders. */
+  let agentChatPromise = null;
+
+  // Client Knowledge Agent chat page (route "knowledge"). The router reaches
+  // it only for admins in VITE_KNOWLEDGE_ADMIN=1 builds. Created once and
+  // reused: the app re-renders often on live data, and rebuilding would drop
+  // the conversations and any ask in flight.
+  function renderAgent(_user) {
+    const frag = h("div");
+    frag.appendChild(h("h1", { class: "view-title" }, "Agent"));
+    const slot = h("div");
+    frag.appendChild(slot);
+    const next = { orgs: loadOrgMetas(), activeOrgId: state.orgId };
+    agentChatPromise ??= Promise.all([
+      import("./views/agent-chat.js"),
+      import("./cloud/knowledge.js"),
+    ]).then(([view, cloud]) => view.createAgentChat({ ...next, ask: cloud.knowledgeAsk }));
+    void agentChatPromise.then((chat) => {
+      chat.update(next);
+      slot.replaceChildren(chat);
+      chat.restoreFocus();
+    });
+    return frag;
+  }
+
+  /** Client-facing "Ask about your sessions" boxes, one per org (see knowledgeWidgetVisible). */
   let knowledgeWidgetModules = null;
   const knowledgeWidgets = new Map();
 

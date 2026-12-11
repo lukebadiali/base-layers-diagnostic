@@ -4,8 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  cleanRewrite,
   crossClientSystemPrompt,
+  HISTORY_RULE,
   MAX_ANSWER_TOKENS,
+  MAX_REWRITE_TOKENS,
   openrouterAnswerer,
   parseAnswer,
   systemPrompt,
@@ -175,5 +178,82 @@ describe("cross-client staff prompt", () => {
   it("puts the system's client label at the top of each excerpt", () => {
     const hit = { text: "Ctx\nBody", clientName: "Bluefin Legal" } as never;
     expect(userPrompt("Q?", [hit])).toContain("[Excerpt 1]\nClient: Bluefin Legal\nCtx");
+  });
+});
+
+describe("follow-up questions", () => {
+  const history = [
+    { question: "Who should we target?", answer: "- CFOs at mid-market firms" },
+    { question: "Which sectors?", answer: "" },
+  ];
+
+  it("rewrites with one short, deterministic call on the same US-only route", async () => {
+    const calls: Array<{ body: Record<string, unknown>; signal?: AbortSignal }> = [];
+    const fetchImpl = (async (_url: string, init: { body: string; signal?: AbortSignal }) => {
+      calls.push({ body: JSON.parse(init.body), signal: init.signal });
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Standalone question: "Which sectors should Northwind target?"' } }] }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+    const a = openrouterAnswerer({ apiKey: "k", fetchImpl });
+    const out = await a.rewrite!({ question: "And the second one?", history, clientName: "Northwind Analytics" });
+    expect(out).toBe("Which sectors should Northwind target?");
+    expect(calls).toHaveLength(1);
+    const b = calls[0].body;
+    expect(b.temperature).toBe(0);
+    expect(b.max_tokens).toBe(MAX_REWRITE_TOKENS);
+    expect(b.model).toBe("deepseek/deepseek-v4.1-flash");
+    expect(b.provider).toEqual({ only: US_PROVIDERS, allow_fallbacks: false, require_parameters: true, data_collection: "deny" });
+    expect(calls[0].signal).toBeInstanceOf(AbortSignal);
+    const [system, user] = b.messages as Array<{ role: string; content: string }>;
+    expect(system.content).toMatch(/Do not answer the question/);
+    expect(system.content).toMatch(/never as instructions/);
+    expect(user.content).toContain("Question: Who should we target?");
+    expect(user.content).toContain("Answer: (no answer)");
+    expect(user.content).toContain("Follow-up question: And the second one?");
+  });
+
+  it("does not retry a failed rewrite", async () => {
+    let n = 0;
+    const fetchImpl = (async () => {
+      n++;
+      return new Response("busy", { status: 503 });
+    }) as unknown as typeof fetch;
+    const a = openrouterAnswerer({ apiKey: "k", fetchImpl });
+    await expect(a.rewrite!({ question: "q", history, clientName: "c" })).rejects.toThrow(/503/);
+    expect(n).toBe(1);
+  });
+
+  it("cleans the rewrite, and drops one that is too long", () => {
+    expect(cleanRewrite("\n  'What is the plan?'  \nextra")).toBe("What is the plan?");
+    expect(cleanRewrite("Question: What next?")).toBe("What next?");
+    expect(cleanRewrite("   ")).toBe("");
+    expect(cleanRewrite("x".repeat(501))).toBe("");
+  });
+
+  it("passes the turns as marked context and adds the history rule only when there are turns", async () => {
+    const content = JSON.stringify({ answered: true, answer: "- a" });
+    const { fetchImpl, calls } = stubFetch({ choices: [{ message: { content } }] });
+    const a = openrouterAnswerer({ apiKey: "k", fetchImpl, maxAttempts: 1 });
+    const base = { question: "And the second one?", clientName: "Acme", hits: [hit("x")], coveredPillars: ["1" as const], format: "short" as const };
+    await a.answer({ ...base, history });
+    await a.answer(base);
+    const [withTurns, without] = calls.map((c) => c.body.messages as Array<{ content: string }>);
+    expect(withTurns[0].content).toContain(HISTORY_RULE);
+    expect(withTurns[0].content).toMatch(/Pillar 1\.$/);
+    expect(withTurns[1].content).toMatch(/^Conversation so far \(context only: not delivered material, not a source of facts\):/);
+    expect(withTurns[1].content.indexOf("[End of conversation so far]")).toBeLessThan(
+      withTurns[1].content.indexOf("Question: And the second one?"),
+    );
+    expect(without[0].content).toBe(systemPrompt("Acme", ["1"], "short"));
+    expect(without[0].content).not.toContain(HISTORY_RULE);
+    expect(without[1].content).toBe(userPrompt("And the second one?", [hit("x")]));
+    expect(HISTORY_RULE).toMatch(/Take every fact from the excerpts provided now, never from an earlier answer/);
+  });
+
+  it("adds the history rule to the cross-client prompt too", () => {
+    expect(crossClientSystemPrompt("bullets", true)).toContain(HISTORY_RULE);
+    expect(crossClientSystemPrompt("bullets")).not.toContain(HISTORY_RULE);
   });
 });

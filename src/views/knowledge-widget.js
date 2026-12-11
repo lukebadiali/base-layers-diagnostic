@@ -3,12 +3,16 @@
 // Client Knowledge Agent: the client-facing "Ask about your sessions" box on
 // the dashboard.
 //
-// Shown only in the client view (a client, or staff with the Internal toggle
-// off) and only when the build sets VITE_KNOWLEDGE_CLIENT=1. Access is
-// decided on the server, never here: a client's question is answered from
-// their own organisation only (taken from their login, not from this page),
-// and clients are refused until knowledgeConfig/access { clientAccess: true }
-// exists. Clients never see which sessions an answer drew on.
+// Shown only in the client view (src/auth/knowledge-gate.js
+// knowledgeWidgetVisible): staff previewing the client view (Internal toggle
+// off) see it in VITE_KNOWLEDGE_ADMIN=1 builds; real clients see it only once
+// the build sets VITE_KNOWLEDGE_CLIENT=1. That is held at "0" until the
+// client release, which is: set VITE_KNOWLEDGE_CLIENT to "1" in CI AND write
+// knowledgeConfig/access { clientAccess: true }. Access is decided on the
+// server, never here: a client's question is answered from their own
+// organisation only (taken from their login, not from this page), and
+// clients are refused until knowledgeConfig/access exists. Clients never see
+// which sessions an answer drew on.
 import { h as defaultH } from "../ui/dom.js";
 import { pendingButton } from "../ui/pending-button.js";
 import { bulletItems } from "./knowledge-admin.js";

@@ -77,6 +77,10 @@ export interface QueryLogEntry {
   provider: string;
   latencyMs: number;
   error?: string;
+  /** Earlier turns sent with the question (0 for a first question). */
+  turns?: number;
+  /** The rewritten question retrieval ran on; only when it differs from the question as typed. */
+  standaloneQuestion?: string;
 }
 
 export async function logQuery(db: Firestore, entry: QueryLogEntry): Promise<void> {

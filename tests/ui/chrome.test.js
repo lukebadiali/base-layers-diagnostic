@@ -10,7 +10,7 @@
 // the factory binds deps once, returns the two render functions with the
 // original (user) / (user, org) signatures, and produces the expected
 // topbar/footer DOM shells for the canonical user roles.
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createChrome } from "../../src/ui/chrome.js";
 
 /** @returns {*} Stub deps with stable defaults that exercise every branch. */
@@ -434,5 +434,31 @@ describe("renderTopbar() — Admin entry in the user menu", () => {
     );
     const el = renderTopbar({ role, name: "L", email: "l@x.com" });
     expect(Boolean(adminEntry(el))).toBe(shown);
+  });
+});
+
+describe("renderTopbar() — Agent tab (Client Knowledge Agent chat page)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const agentTab = (/** @type {HTMLElement} */ el) =>
+    el.querySelector('.topnav .nav-btn[data-route="knowledge"]');
+
+  it.each([
+    ["admin", "internal", "1", true],
+    ["admin", "external", "1", true],
+    ["admin", "internal", "0", false],
+    ["internal", "internal", "1", false],
+    ["client", "external", "1", false],
+  ])("role=%s mode=%s flag=%s -> shows Agent: %s", (role, mode, flag, shown) => {
+    vi.stubEnv("VITE_KNOWLEDGE_ADMIN", flag);
+    const { renderTopbar } = createChrome(
+      makeDeps({
+        state: { route: "dashboard", mode, userMenuOpen: false, orgId: null },
+        isClientView: () => role === "client" || mode === "external",
+      }),
+    );
+    const el = renderTopbar({ role, name: "L", email: "l@x.com" });
+    const tab = agentTab(el);
+    expect(Boolean(tab)).toBe(shown);
+    if (tab) expect(tab.textContent).toBe("Agent");
   });
 });

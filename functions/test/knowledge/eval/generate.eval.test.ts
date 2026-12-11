@@ -98,9 +98,8 @@ async function generate<T>(client: Anthropic, schema: z.ZodType<T>, system: stri
   throw new Error("No parsable output after 3 attempts");
 }
 
-/** Cell map for tools/fill_form.py. Recommendation rows are re-labelled with this pillar's areas. */
+/** Cell map for tools/fill_form.py. Recommendation rows are re-labelled with each row's own area. */
 export function toSpec(client: EvalClient, pillar: string, lead: string, date: Date, c: FormContent): Record<string, unknown> {
-  const areas = topicAreas(pillar as never);
   const name = PILLAR_NAMES[pillar as keyof typeof PILLAR_NAMES];
   const spec: Record<string, unknown> = {
     __replace__: { "Strategy, ICP & Market Positioning": name, "Pillar 1 ": `Pillar ${pillar} ` },
@@ -119,14 +118,16 @@ export function toSpec(client: EvalClient, pillar: string, lead: string, date: D
     spec[`2,${i + 1},0`] = d.topic;
     spec[`2,${i + 1},1`] = d.keyPoints;
   });
-  // Rows 1-8 of the recommendations table: this pillar's areas (up to 8), blanks after.
-  const labels = [...areas.slice(0, 7), areas[7] ?? "Other"];
-  labels.forEach((label, i) => (spec[`3,${i + 1},0`] = i < areas.length || i === 7 ? label : ""));
-  for (const r of c.recommendations) {
-    const row = labels.findIndex((l) => l.toLowerCase() === r.area.trim().toLowerCase());
-    const target = row >= 0 ? row : 7; // unknown area -> the last row
-    spec[`3,${target + 1},1`] = r.recommendation;
-    spec[`3,${target + 1},2`] = r.agreed;
+  // The eval fills the Pillar 1 template, whose recommendations table has 8
+  // rows. Each recommendation goes in the next row under its own area label,
+  // so pillars with more than 8 areas (2, 4, 9, 10) fit; unused rows are blank.
+  for (let i = 0; i < 8; i++) {
+    const r = c.recommendations[i];
+    spec[`3,${i + 1},0`] = r?.area ?? "";
+    if (r) {
+      spec[`3,${i + 1},1`] = r.recommendation;
+      spec[`3,${i + 1},2`] = r.agreed;
+    }
   }
   c.actions.slice(0, 5).forEach((a, i) => {
     spec[`4,${i + 1},0`] = a.action;

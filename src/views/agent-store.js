@@ -43,7 +43,8 @@ export const SELF = "__self__";
  * @typedef {{ turns: Turn[], pending: boolean, contextOrgIds: string[] }} Thread
  * @typedef {{
  *   thread: (key: string) => Thread,
- *   ask: (key: string, req: AgentAskInput, ask: (input: AgentAskInput) => Promise<AskResult>) => Promise<void>,
+ *   ask: (key: string, req: AgentAskInput, ask: (input: AgentAskInput) => Promise<AskResult>,
+ *     opts?: { allLengths?: boolean }) => Promise<void>,
  *   showLength: (turn: Turn, length: AnswerLength, ask: (input: AgentAskInput) => Promise<AskResult>) => Promise<void>,
  *   clear: (key: string) => void,
  *   subscribe: (fn: () => void) => () => void,
@@ -103,9 +104,40 @@ export function createAgentStore() {
     return t;
   }
 
+  /**
+   * Ask one turn's question again at another length and keep the answer.
+   * @param {Turn} turn
+   * @param {AnswerLength} length
+   * @param {(input: AgentAskInput) => Promise<AskResult>} ask
+   */
+  async function fetchLength(turn, length, ask) {
+    if (!turn.request) return;
+    turn.lengths ??= {};
+    /** @type {LengthView} */
+    const view = { status: "pending" };
+    turn.lengths[length] = view;
+    turn.rev = (turn.rev ?? 0) + 1;
+    emit();
+    try {
+      view.result = await ask({ ...turn.request, length });
+      view.status = "done";
+    } catch (err) {
+      view.status = "error";
+      view.error = /** @type {*} */ (err)?.message || "The agent couldn't answer just now.";
+    } finally {
+      turn.rev = (turn.rev ?? 0) + 1;
+      emit();
+    }
+  }
+
   return {
     thread,
-    async ask(key, req, ask) {
+    /**
+     * allLengths (staff test, 18 Dec): ask for the medium and large answers at
+     * the same time as the small one, so all three are ready to compare. The
+     * small answer still decides when the turn is done.
+     */
+    async ask(key, req, ask, opts = {}) {
       const t = thread(key);
       if (t.pending) return;
       const history = historyFor(t.turns);
@@ -127,11 +159,17 @@ export function createAgentStore() {
       };
       t.turns.push(turn);
       t.pending = true;
+      if (opts.allLengths) {
+        turn.lengths = {};
+        for (const length of /** @type {AnswerLength[]} */ (["medium", "large"])) {
+          void fetchLength(turn, length, ask);
+        }
+      }
       emit();
       try {
         turn.result = await ask(full);
         turn.status = "done";
-        turn.lengths = { small: { status: "done", result: turn.result } };
+        turn.lengths = { ...turn.lengths, small: { status: "done", result: turn.result } };
         const ctx = contextFrom(turn.result?.resolved);
         if (ctx && threads.get(key) === t) t.contextOrgIds = ctx;
       } catch (err) {
@@ -163,20 +201,7 @@ export function createAgentStore() {
         emit();
         return;
       }
-      /** @type {LengthView} */
-      const view = { status: "pending" };
-      turn.lengths[length] = view;
-      emit();
-      try {
-        view.result = await ask({ ...turn.request, length });
-        view.status = "done";
-      } catch (err) {
-        view.status = "error";
-        view.error = /** @type {*} */ (err)?.message || "The agent couldn't answer just now.";
-      } finally {
-        turn.rev = (turn.rev ?? 0) + 1;
-        emit();
-      }
+      await fetchLength(turn, length, ask);
     },
     clear(key) {
       const t = thread(key);

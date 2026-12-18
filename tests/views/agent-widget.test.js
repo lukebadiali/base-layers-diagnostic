@@ -26,7 +26,8 @@ const settle = async () => {
   }
 };
 /** Motion on (as for most people): the rise and lift classes are exercised. */
-const NO_FRAMES = { reducedMotion: false };
+// allLengths off: these tests count one ask per question (the length switch has its own tests).
+const NO_FRAMES = { reducedMotion: false, allLengths: false };
 
 /** @param {string} answer @param {Record<string, any>} [over] */
 const reply = (answer, over = {}) =>

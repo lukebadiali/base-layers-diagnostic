@@ -76,6 +76,7 @@ export const STARTERS_CLIENT = [
  *   headerActions?: HTMLElement[],
  *   clipboard?: { writeText: (text: string) => Promise<void> } | null,
  *   reducedMotion?: boolean,
+ *   allLengths?: boolean,
  *   h?: typeof defaultH,
  * }} ChatCoreOptions
  * @typedef {HTMLElement & {
@@ -390,12 +391,22 @@ export function createChatCore(opts) {
     return h(
       "div",
       { class: "agent-lengths", role: "group", "aria-label": "Answer length" },
-      options.map(([value, text]) =>
-        h(
+      options.map(([value, text]) => {
+        const st = value === "small" ? "done" : turn.lengths?.[value]?.status;
+        const cls =
+          `agent-length${value === current ? " is-active" : ""}` +
+          (st === "pending" ? " is-loading" : st === "error" ? " is-failed" : "");
+        return h(
           "button",
           {
             type: "button",
-            class: `agent-length${value === current ? " is-active" : ""}`,
+            class: cls,
+            title:
+              st === "pending"
+                ? "Still writing"
+                : st === "error"
+                  ? "Failed: select to try again"
+                  : "",
             "aria-pressed": String(value === current),
             onclick: () => {
               if ((turn.view ?? "small") === value) return;
@@ -408,8 +419,8 @@ export function createChatCore(opts) {
             },
           },
           text,
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -427,7 +438,8 @@ export function createChatCore(opts) {
     const label = staff ? resolvedLabel(r.resolved) : "";
     const resolvedEl = label ? h("p", { class: "agent-resolved" }, label) : null;
     // Small, medium or large (17 Dec call): only for an answered question.
-    const lengthsEl = r.answered ? lengthTabs(turn) : null;
+    // Admin side only while BeDeveloped compares the three lengths.
+    const lengthsEl = staff && r.answered ? lengthTabs(turn) : null;
     const { view, lv } = shown(turn);
     /** @type {HTMLElement} */
     let answer;
@@ -668,7 +680,8 @@ export function createChatCore(opts) {
       input.value = "";
       grow();
     }
-    await store.ask(key, req, opts.ask);
+    // Staff (admin test, 18 Dec): every question gets small, medium and large at once.
+    await store.ask(key, req, opts.ask, { allLengths: opts.allLengths ?? staff });
   }
 
   // ---------- Events ----------

@@ -38,6 +38,7 @@ export { STARTERS_STAFF, STARTERS_CLIENT } from "./agent-chat-core.js";
  *   clipboard?: { writeText: (text: string) => Promise<void> } | null,
  *   reducedMotion?: boolean,
  *   h?: typeof import("../ui/dom.js").h,
+ *   allLengths?: boolean,
  * }} AgentChatDeps
  * @typedef {import("./agent-chat-core.js").ChatCore} AgentChat
  */
@@ -56,6 +57,7 @@ export function createAgentChat(deps) {
     helpLabel: "Help: client knowledge agent",
     clipboard: deps.clipboard,
     reducedMotion: deps.reducedMotion,
+    ...(deps.allLengths !== undefined ? { allLengths: deps.allLengths } : {}),
     h: deps.h,
   });
 }

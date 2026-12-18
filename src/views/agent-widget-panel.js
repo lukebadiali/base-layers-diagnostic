@@ -27,6 +27,7 @@ import { sharedAgentStore } from "./agent-store.js";
  *   store?: AgentStore,
  *   clipboard?: { writeText: (text: string) => Promise<void> } | null,
  *   reducedMotion?: boolean,
+ *   allLengths?: boolean,
  *   h?: typeof defaultH,
  * }} WidgetPanelDeps
  */
@@ -74,6 +75,7 @@ export async function createWidgetPanel(deps) {
     headerActions: actions,
     clipboard: deps.clipboard,
     reducedMotion: deps.reducedMotion,
+    ...(deps.allLengths !== undefined ? { allLengths: deps.allLengths } : {}),
     h,
   });
   const destroyCore = core.destroy;

@@ -6,6 +6,7 @@
 // answer; sources collapsed; the Layers look (lifting mark and shimmer while
 // searching, answer parts rising in once); New conversation; errors; reduced
 // motion.
+import { createChatCore } from "../../src/views/agent-chat-core.js";
 import { describe, it, expect, vi } from "vitest";
 import {
   createAgentChat,
@@ -47,6 +48,8 @@ function setup(over = {}) {
     store,
     clipboard: null,
     reducedMotion: false,
+    // Off by default: most tests count one ask per question.
+    allLengths: false,
     ...over,
   });
   document.body.replaceChildren(el);
@@ -537,7 +540,7 @@ describe("agent chat: reduced motion", () => {
 });
 
 describe("agent chat page: answer lengths (17 Dec call)", () => {
-  it("shows Small first; Medium and Large ask the same question again with a length, once each", async () => {
+  it("asks for small, medium and large at once; the switch shows each without asking again", async () => {
     const ask = vi.fn(async (/** @type {*} */ input) =>
       reply(
         input.length === "large"
@@ -547,8 +550,16 @@ describe("agent chat page: answer lengths (17 Dec call)", () => {
             : "Short answer.",
       ),
     );
-    const { el, say } = setup({ ask });
+    const { el, say } = setup({ ask, allLengths: true });
     await say("What is the ICP?");
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(ask.mock.calls.map((c) => c[0].length).sort()).toEqual(
+      ["large", "medium", undefined].sort(),
+    );
+    expect(ask.mock.calls.find((c) => c[0].length === "medium")?.[0]).toMatchObject({
+      question: "What is the ICP?",
+      scope: "auto",
+    });
     const tabs = () =>
       /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll(".agent-length")]);
     expect(tabs().map((b) => b.textContent)).toEqual(["Small", "Medium", "Large"]);
@@ -557,12 +568,6 @@ describe("agent chat page: answer lengths (17 Dec call)", () => {
 
     tabs()[1].click();
     await flush();
-    expect(ask).toHaveBeenCalledTimes(2);
-    expect(ask.mock.calls[1][0]).toMatchObject({
-      question: "What is the ICP?",
-      scope: "auto",
-      length: "medium",
-    });
     expect(el.querySelector(".agent-answer")?.textContent).toBe("Medium answer.OneTwo");
     expect(tabs()[1].getAttribute("aria-pressed")).toBe("true");
 
@@ -572,7 +577,7 @@ describe("agent chat page: answer lengths (17 Dec call)", () => {
     expect(answer.querySelector("h4")?.textContent).toBe("Ideal client");
     expect(answer.querySelector("li")?.textContent).toBe("Size: 50 to 500 staff");
 
-    // Back to Small and Medium: already held, no new calls.
+    // Back to Small and Medium: all held, no new calls.
     tabs()[0].click();
     await flush();
     tabs()[1].click();
@@ -585,13 +590,35 @@ describe("agent chat page: answer lengths (17 Dec call)", () => {
     const ask = vi.fn(async (/** @type {*} */ input) =>
       reply(input.length ? "Long one." : "Short one."),
     );
-    const { el, say } = setup({ ask });
+    const { el, say } = setup({ ask, allLengths: true });
     await say("First?");
     /** @type {HTMLButtonElement} */ (el.querySelectorAll(".agent-length")[2]).click();
     await flush();
     await say("Second?");
-    expect(ask.mock.calls[ask.mock.calls.length - 1][0].history).toEqual([
-      { question: "First?", answer: "Short one." },
-    ]);
+    const smalls = ask.mock.calls.filter((c) => !c[0].length);
+    const lastSmall = smalls[smalls.length - 1];
+    expect(lastSmall?.[0].history).toEqual([{ question: "First?", answer: "Short one." }]);
+  });
+});
+
+describe("agent chat page: lengths are admin only", () => {
+  it("a client sees no length switch and only the small answer is asked for", async () => {
+    const ask = vi.fn(async () => reply("Short."));
+    const store = createAgentStore();
+    const el = createChatCore({
+      mode: "client",
+      store,
+      ask,
+      clipboard: null,
+      reducedMotion: false,
+    });
+    document.body.replaceChildren(el);
+    const input = /** @type {HTMLTextAreaElement} */ (el.querySelector("textarea"));
+    input.value = "q";
+    input.dispatchEvent(new Event("input"));
+    /** @type {HTMLButtonElement} */ (el.querySelector(".agent-ask")).click();
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(el.querySelector(".agent-lengths")).toBeNull();
   });
 });

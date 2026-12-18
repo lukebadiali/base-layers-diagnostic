@@ -83,7 +83,8 @@ export const knowledgeAsk = onCall(
     region: REGION,
     secrets: [SENTRY_DSN, OPENAI_API_KEY, OPENROUTER_API_KEY],
     memory: "256MiB",
-    timeoutSeconds: 60,
+    // A large answer reads up to 30 passages and writes up to ~900 words.
+    timeoutSeconds: 120,
   },
   withSentry(async (request: CallableRequest<unknown>) =>
     handleAsk(deps(await readClientAccess(getFirestore())), callerOf(request), request.data),

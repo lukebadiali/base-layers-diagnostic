@@ -278,6 +278,7 @@ describe("agent chat page: answers", () => {
     expect(agent.classList.contains("is-pending")).toBe(false);
     const steps = [
       agent.querySelector(".agent-resolved"),
+      agent.querySelector(".agent-lengths"),
       agent.querySelector(".agent-answer p"),
       agent.querySelector(".agent-answer ul"),
       agent.querySelector(".agent-msg-foot"),
@@ -532,5 +533,65 @@ describe("agent chat: reduced motion", () => {
     expect(el.classList.contains("is-still")).toBe(true);
     expect(el.querySelector(".agent-mark-hero")?.classList.contains("is-breathing")).toBe(false);
     mm.mockRestore();
+  });
+});
+
+describe("agent chat page: answer lengths (17 Dec call)", () => {
+  it("shows Small first; Medium and Large ask the same question again with a length, once each", async () => {
+    const ask = vi.fn(async (/** @type {*} */ input) =>
+      reply(
+        input.length === "large"
+          ? "Full picture.\n### Ideal client\n- **Size**: 50 to 500 staff"
+          : input.length === "medium"
+            ? "Medium answer.\n- One\n- Two"
+            : "Short answer.",
+      ),
+    );
+    const { el, say } = setup({ ask });
+    await say("What is the ICP?");
+    const tabs = () =>
+      /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll(".agent-length")]);
+    expect(tabs().map((b) => b.textContent)).toEqual(["Small", "Medium", "Large"]);
+    expect(tabs()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(el.querySelector(".agent-answer")?.textContent).toBe("Short answer.");
+
+    tabs()[1].click();
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[1][0]).toMatchObject({
+      question: "What is the ICP?",
+      scope: "auto",
+      length: "medium",
+    });
+    expect(el.querySelector(".agent-answer")?.textContent).toBe("Medium answer.OneTwo");
+    expect(tabs()[1].getAttribute("aria-pressed")).toBe("true");
+
+    tabs()[2].click();
+    await flush();
+    const answer = /** @type {HTMLElement} */ (el.querySelector(".agent-answer"));
+    expect(answer.querySelector("h4")?.textContent).toBe("Ideal client");
+    expect(answer.querySelector("li")?.textContent).toBe("Size: 50 to 500 staff");
+
+    // Back to Small and Medium: already held, no new calls.
+    tabs()[0].click();
+    await flush();
+    tabs()[1].click();
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(el.querySelector(".agent-answer")?.textContent).toBe("Medium answer.OneTwo");
+  });
+
+  it("a follow-up still sends the small answer as history", async () => {
+    const ask = vi.fn(async (/** @type {*} */ input) =>
+      reply(input.length ? "Long one." : "Short one."),
+    );
+    const { el, say } = setup({ ask });
+    await say("First?");
+    /** @type {HTMLButtonElement} */ (el.querySelectorAll(".agent-length")[2]).click();
+    await flush();
+    await say("Second?");
+    expect(ask.mock.calls[ask.mock.calls.length - 1][0].history).toEqual([
+      { question: "First?", answer: "Short one." },
+    ]);
   });
 });

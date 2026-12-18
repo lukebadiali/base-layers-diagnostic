@@ -11,8 +11,13 @@ export type PillarKey = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "1
 
 export type DocumentType = "session_form" | "pillar_document" | "review" | "delivery_framework" | "document";
 
-/** What an upload is: Luke's Session Capture Form, or any other document (scope gaps, 27 Oct call). */
-export type IngestKind = "session_form" | "document";
+/**
+ * What an upload is: Luke's Session Capture Form, any other document (scope
+ * gaps, 27 Oct call), or a client playbook (17 Dec call). A playbook is an
+ * upload kind only: it is split by pillar and stored as one document record
+ * per pillar (playbook.ts), so no record has kind "playbook".
+ */
+export type IngestKind = "session_form" | "document" | "playbook";
 
 export type AgreedStatus = "yes" | "no" | "pending" | "unspecified";
 

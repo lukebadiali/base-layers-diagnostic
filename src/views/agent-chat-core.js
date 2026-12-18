@@ -227,12 +227,27 @@ export function createChatCore(opts) {
   let drawnTurns = null;
   let drawnLen = -1;
   let drawnStatus = "";
-  /** @type {WeakMap<Turn, { status: string, el: HTMLElement, avatar: HTMLElement, msg: HTMLElement }>} */
+  let drawnRev = -1;
+  /** The length tab last clicked, so focus can return to it after a redraw. */
+  /** @type {string | null} */
+  let focusLength = null;
+  /** @type {WeakMap<Turn, { status: string, rev: number, el: HTMLElement, avatar: HTMLElement, msg: HTMLElement }>} */
   const turnCache = new WeakMap();
   /** @type {WeakSet<Turn>} */
   const sourcesOpen = new WeakSet();
 
   // ---------- Rendering ----------
+  /**
+   * The answer length on screen for a turn, and what is held for it.
+   * @param {Turn} turn
+   */
+  function shown(turn) {
+    const view = turn.view ?? "small";
+    /** @type {import("./agent-store.js").LengthView | undefined} */
+    const lv = view === "small" ? { status: "done", result: turn.result } : turn.lengths?.[view];
+    return { view, lv };
+  }
+
   /**
    * @param {Turn} turn
    * @returns {HTMLElement}
@@ -253,7 +268,7 @@ export function createChatCore(opts) {
       if (!cb) return;
       let ok = true;
       try {
-        await cb.writeText(turn.result?.answer ?? "");
+        await cb.writeText(shown(turn).lv?.result?.answer ?? turn.result?.answer ?? "");
       } catch {
         ok = false;
       }
@@ -333,7 +348,7 @@ export function createChatCore(opts) {
    * @returns {HTMLElement[]}
    */
   function afterText(turn) {
-    const r = /** @type {AskResult} */ (turn.result);
+    const r = /** @type {AskResult} */ (shown(turn).lv?.result ?? turn.result);
     /** @type {HTMLElement[]} */
     const out = [];
     if (!r.answered && staff) {
@@ -359,6 +374,46 @@ export function createChatCore(opts) {
   }
 
   /**
+   * Small / Medium / Large switch above an answer. Small is the answer as
+   * first given; the others are asked for on first click and kept.
+   * @param {Turn} turn
+   * @returns {HTMLElement}
+   */
+  function lengthTabs(turn) {
+    const current = turn.view ?? "small";
+    /** @type {Array<["small" | "medium" | "large", string]>} */
+    const options = [
+      ["small", "Small"],
+      ["medium", "Medium"],
+      ["large", "Large"],
+    ];
+    return h(
+      "div",
+      { class: "agent-lengths", role: "group", "aria-label": "Answer length" },
+      options.map(([value, text]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: `agent-length${value === current ? " is-active" : ""}`,
+            "aria-pressed": String(value === current),
+            onclick: () => {
+              if ((turn.view ?? "small") === value) return;
+              focusLength = value;
+              void store.showLength(turn, value, async (input) => {
+                const res = await opts.ask(input);
+                if (turn.view === value && root.isConnected) say(res.answer);
+                return res;
+              });
+            },
+          },
+          text,
+        ),
+      ),
+    );
+  }
+
+  /**
    * Fill an agent message with a finished answer: a card with the resolved
    * pill on top, the lead sentence, bullets and a small footer. On its first
    * showing (and unless motion is reduced) the parts rise in one after
@@ -371,29 +426,64 @@ export function createChatCore(opts) {
     const r = /** @type {AskResult} */ (turn.result);
     const label = staff ? resolvedLabel(r.resolved) : "";
     const resolvedEl = label ? h("p", { class: "agent-resolved" }, label) : null;
-    const answer = h(
-      "div",
-      { class: "agent-answer knowledge-answer-text" },
-      blocksFor(r).map((b) =>
-        b.kind === "p"
-          ? h("p", {}, b.text)
-          : h(
-              "ul",
-              { class: "agent-bullets" },
-              b.items.map((t) => h("li", {}, t)),
-            ),
-      ),
-    );
-    const rest = afterText(turn);
+    // Small, medium or large (17 Dec call): only for an answered question.
+    const lengthsEl = r.answered ? lengthTabs(turn) : null;
+    const { view, lv } = shown(turn);
+    /** @type {HTMLElement} */
+    let answer;
+    /** @type {HTMLElement[]} */
+    let rest = [];
+    if (lv?.status === "pending") {
+      const bar = (/** @type {string} */ w) =>
+        h("span", { class: `agent-bar agent-bar-${w}${reduced() ? "" : " is-moving"}` });
+      answer = h("div", { class: "agent-answer" }, [
+        h("div", { class: "agent-bars", "aria-hidden": "true" }, [bar("long"), bar("short")]),
+        h("p", { class: "agent-stage" }, `Writing the ${view} answer…`),
+      ]);
+    } else if (lv?.status === "error" || !lv?.result) {
+      answer = h("div", { class: "agent-answer" }, [
+        h("div", { class: "agent-error auth-error" }, lv?.error || "The agent couldn't answer."),
+      ]);
+    } else {
+      answer = h(
+        "div",
+        { class: `agent-answer knowledge-answer-text agent-answer--${view}` },
+        blocksFor(lv.result).map((b) =>
+          b.kind === "p"
+            ? h("p", {}, b.text)
+            : b.kind === "h"
+              ? h("h4", { class: "agent-answer-heading" }, b.text)
+              : h(
+                  "ul",
+                  { class: "agent-bullets" },
+                  b.items.map((t) => h("li", {}, t)),
+                ),
+        ),
+      );
+      rest = afterText(turn);
+    }
     msg.replaceChildren(
       h("span", { class: "agent-sr" }, "Agent: "),
       resolvedEl ?? "",
+      lengthsEl ?? "",
       answer,
       ...rest,
     );
+    // Redrawing replaced the clicked tab: put focus back on it.
+    if (focusLength && lengthsEl) {
+      const btn = lengthsEl.querySelector(`.agent-length.is-active`);
+      if (btn instanceof HTMLElement && focusLength === (turn.view ?? "small")) {
+        btn.focus({ preventScroll: true });
+      }
+    }
     if (!animate) return;
     /** @type {Element[]} */
-    const parts = [...(resolvedEl ? [resolvedEl] : []), ...answer.children, ...rest];
+    const parts = [
+      ...(resolvedEl ? [resolvedEl] : []),
+      ...(lengthsEl ? [lengthsEl] : []),
+      ...answer.children,
+      ...rest,
+    ];
     parts.forEach((el, i) => {
       el.classList.add("agent-rise", `agent-rise-${Math.min(i, RISE_STEPS - 1)}`);
     });
@@ -458,8 +548,9 @@ export function createChatCore(opts) {
   function turnNode(turn) {
     const cached = turnCache.get(turn);
     if (cached) {
-      if (cached.status !== turn.status) {
+      if (cached.status !== turn.status || cached.rev !== (turn.rev ?? 0)) {
         cached.status = turn.status;
+        cached.rev = turn.rev ?? 0;
         syncAvatar(cached.avatar, turn);
         fillMessage(turn, cached.msg);
       }
@@ -477,7 +568,7 @@ export function createChatCore(opts) {
       ]),
       h("div", { class: "agent-row agent-row-agent" }, [avatar, msg]),
     ]);
-    const entry = { status: turn.status, el, avatar, msg };
+    const entry = { status: turn.status, rev: turn.rev ?? 0, el, avatar, msg };
     turnCache.set(turn, entry);
     syncAvatar(avatar, turn);
     fillMessage(turn, msg);
@@ -536,11 +627,25 @@ export function createChatCore(opts) {
 
     const last = turns[turns.length - 1];
     const status = last ? last.status : "";
-    if (turns === drawnTurns && turns.length === drawnLen && status === drawnStatus) return;
+    const rev = turns.reduce((n, t) => n + (t.rev ?? 0), 0);
+    if (
+      turns === drawnTurns &&
+      turns.length === drawnLen &&
+      status === drawnStatus &&
+      rev === drawnRev
+    )
+      return;
+    // Only a length switch changed: redraw those turns in place, keep the scroll.
+    const lengthOnly = turns === drawnTurns && turns.length === drawnLen && status === drawnStatus;
     const added = turns === drawnTurns && turns.length > drawnLen;
     drawnTurns = turns;
     drawnLen = turns.length;
     drawnStatus = status;
+    drawnRev = rev;
+    if (lengthOnly) {
+      turns.forEach(turnNode);
+      return;
+    }
 
     if (!turns.length) {
       threadBox.replaceChildren(hero);

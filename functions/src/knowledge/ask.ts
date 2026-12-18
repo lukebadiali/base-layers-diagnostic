@@ -3,7 +3,7 @@
 // (retrieve.ts), so another client's material is never a candidate.
 
 import type { Firestore } from "firebase-admin/firestore";
-import type { AnswerFormat, Answerer, Turn } from "./answer";
+import type { AnswerFormat, Answerer, AnswerLength, Turn } from "./answer";
 import type { Embedder } from "./embedder";
 import type { OrgEntry, ResolvedMode } from "./resolve";
 import { MAX_SUPERSEDED_HITS, rerankByKeywords, searchKnowledge, type SearchHit } from "./retrieve";
@@ -27,6 +27,8 @@ export interface AskInput {
   includeSources?: boolean;
   /** Earlier turns of this conversation, oldest first. See standaloneQuestion. */
   history?: Turn[];
+  /** Answer length (answer.ts AnswerLength). Omitted = "small". Longer answers also retrieve more. */
+  length?: AnswerLength;
   /**
    * Staff only (the handler checks the role). Asking the internal BeDeveloped
    * workspace (orgId INTERNAL_ORG_ID) requires it; askKnowledge refuses that
@@ -104,6 +106,11 @@ export function asksAboutHistory(question: string): boolean {
 
 /** 8 let overview chunks crowd out specific rows (eval, 17 Nov 2026). */
 export const RETRIEVE_LIMIT = 12;
+/**
+ * Passages retrieved per answer length. A large answer is meant to cover close
+ * to everything a playbook says on the question, so it reads far more.
+ */
+export const RETRIEVE_LIMITS: Record<AnswerLength, number> = { small: RETRIEVE_LIMIT, medium: 18, large: 30 };
 export const NOTHING_YET =
   "There's no delivered material for this yet. Your BeDeveloped account manager can help in the meantime.";
 
@@ -127,7 +134,7 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     orgId: input.orgId,
     query,
     pillar: input.pillar,
-    limit: RETRIEVE_LIMIT,
+    limit: RETRIEVE_LIMITS[input.length ?? "small"],
     // Earlier versions only when the question asks about change or history
     // (live check, 11 Dec: the model brought them up unasked otherwise).
     superseded: asksAboutHistory(query) || asksAboutHistory(question) ? MAX_SUPERSEDED_HITS : 0,
@@ -146,6 +153,7 @@ export async function askKnowledge(deps: AskDeps, input: AskInput): Promise<AskR
     coveredPillars: covered,
     ...(internal ? { scope: "internal" as const } : {}),
     ...(history.length ? { history } : {}),
+    ...(input.length && input.length !== "small" ? { length: input.length } : {}),
   });
 
   const result: AskResult = {
@@ -181,6 +189,12 @@ function sourceOf(h: SearchHit): AskSource {
 /** Per client, then overall, for staff questions across every client. */
 export const CROSS_CLIENT_PER_CLIENT = 6;
 export const CROSS_CLIENT_LIMIT = 16;
+/** The same per answer length. */
+export const CROSS_CLIENT_LIMITS: Record<AnswerLength, { perClient: number; total: number }> = {
+  small: { perClient: CROSS_CLIENT_PER_CLIENT, total: CROSS_CLIENT_LIMIT },
+  medium: { perClient: 9, total: 24 },
+  large: { perClient: 14, total: 40 },
+};
 
 export interface AskAllInput {
   question: string;
@@ -193,6 +207,8 @@ export interface AskAllInput {
    * workspace is dropped either way.
    */
   orgIds?: string[];
+  /** Answer length. Omitted = "small". */
+  length?: AnswerLength;
 }
 
 /**
@@ -230,12 +246,12 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
       const hits = await searchKnowledge(deps.db, deps.embedder, {
         orgId,
         query,
-        limit: CROSS_CLIENT_PER_CLIENT,
+        limit: CROSS_CLIENT_LIMITS[input.length ?? "small"].perClient,
       });
       return hits.map((h) => ({ ...h, clientName: name }));
     }),
   );
-  const hits = rerankByKeywords(query, perClient.flat()).slice(0, CROSS_CLIENT_LIMIT);
+  const hits = rerankByKeywords(query, perClient.flat()).slice(0, CROSS_CLIENT_LIMITS[input.length ?? "small"].total);
   if (!hits.length) {
     return { answer: NOTHING_YET, answered: false, hitCount: 0, model: "", provider: "", ...rewritten };
   }
@@ -247,6 +263,7 @@ export async function askAcrossClients(deps: AskDeps, input: AskAllInput): Promi
     coveredPillars: [],
     scope: "all",
     ...(history.length ? { history } : {}),
+    ...(input.length && input.length !== "small" ? { length: input.length } : {}),
   });
   const result: AskResult = {
     answer,

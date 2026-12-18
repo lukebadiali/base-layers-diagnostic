@@ -36,6 +36,17 @@ Use this for anything that is not a Session Capture Form, such as a pillar docum
 5. Choose a **pillar** if the document is about one pillar. Leave it as "No pillar" if not.
 6. Select **Upload**.
 
+## Upload a client playbook
+
+Use this for the client's BeDeveloped playbook: one document that covers the review and the pillars. Upload the new version each month.
+
+1. Choose the client.
+2. Choose **Client playbook**.
+3. Choose one file: .docx, .pdf, .txt or .md, under 5 MB.
+4. Select **Upload playbook**.
+
+The agent splits the playbook on its pillar headings, such as "Pillar 1: Strategy, ICP and Market Positioning". The text before the first pillar, and a closing "Roadmap" section, become the overview. Each part is tagged on its own and shows in "What the agent knows" as "Playbook: Pillar 1: ...". Next month's playbook replaces each part. The earlier version stays in History. A playbook takes a few minutes to read.
+
 ## The replace-by-name rule
 
 - **Forms:** there is one record per client per pillar. A new form for the same pillar replaces the old one.
@@ -88,7 +99,7 @@ There is nothing to choose. Type your question in plain words and the agent work
 - **All clients:** name none. For example, "Which clients still have decisions pending?"
 - **Follow-ups** stay on the same client. "And who owns that?" carries on from the last answer.
 - A line above each answer says what the agent looked at, such as "Looked at: Octopus Consulting", "Compared: Fosway, Inspiros", "Across all clients" or "BeDeveloped internal". If it looked at the wrong client, ask again and name the client in full.
-- Answers are short: a direct answer first, then a few points if they help. To narrow a question, say the pillar or session in it.
+- Answers start short: a direct answer first, then a few points if they help. Select **Medium** or **Large** above an answer to see more detail; **Large** gives close to everything the material says on the question. To narrow a question, say the pillar or session in it.
 - You see which sessions each answer drew on, under **Sources**. Clients will not.
 - Select **New conversation** to start again. The floating agent button on other pages opens the same conversation.
 

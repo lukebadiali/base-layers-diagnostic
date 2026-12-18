@@ -15,6 +15,7 @@ Use this every time you upload. It takes one minute.
 
 - **Session Capture Form:** the standard form from a pillar session.
 - **Other document:** anything else. Give it a clear title and, if it is about one pillar, choose that pillar.
+- **Client playbook:** the client's whole playbook, with "Pillar 1: ..." headings. Upload the new one each month. It replaces each pillar.
 
 ## Names matter
 

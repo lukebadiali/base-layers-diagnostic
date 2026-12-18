@@ -99,6 +99,8 @@ export interface QueryLogEntry {
   /** Staff "auto" scope: what the question resolved to, and from where (resolve.ts). */
   resolvedMode?: "client" | "clients" | "all" | "internal";
   resolvedFrom?: "question" | "history" | "context" | "default";
+  /** Answer length asked for, when not the default "small" (answer.ts AnswerLength). */
+  length?: "medium" | "large";
 }
 
 export async function logQuery(db: Firestore, entry: QueryLogEntry): Promise<void> {

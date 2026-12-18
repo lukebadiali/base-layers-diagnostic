@@ -169,9 +169,11 @@ export function uploadStates(rows, archived = false) {
   return rows.map((r) => {
     if (r.status !== "succeeded") return r.status;
     const key =
-      r.kind === "document"
-        ? `${r.orgId}|doc|${r.recordId ?? (r.title ?? "").toLowerCase()}`
-        : `${r.orgId}|${r.pillar ?? ""}`;
+      r.kind === "playbook"
+        ? `${r.orgId}|playbook|${(r.title ?? "").toLowerCase()}`
+        : r.kind === "document"
+          ? `${r.orgId}|doc|${r.recordId ?? (r.title ?? "").toLowerCase()}`
+          : `${r.orgId}|${r.pillar ?? ""}`;
     if (seen.has(key)) return "replaced";
     seen.add(key);
     return archived ? "archived" : "live";
@@ -388,7 +390,18 @@ export function createKnowledgeAdminPanel(deps) {
       id: "knowledge-kind-doc",
     })
   );
+  // Client playbook (17 Dec 2026 call): one long document covering the review
+  // and every pillar, split by pillar on the server; re-uploaded monthly.
+  const kindPlaybook = /** @type {HTMLInputElement} */ (
+    h("input", {
+      type: "radio",
+      name: "knowledge-kind",
+      value: "playbook",
+      id: "knowledge-kind-playbook",
+    })
+  );
   const isDocKind = () => kindDoc.checked;
+  const isPlaybookKind = () => kindPlaybook.checked;
   const docTitle = /** @type {HTMLInputElement} */ (
     h("input", {
       type: "text",
@@ -425,19 +438,26 @@ export function createKnowledgeAdminPanel(deps) {
   const uploadBtn = /** @type {HTMLButtonElement} */ (h("button", { class: "btn" }, "Upload form"));
   function syncKind() {
     const doc = isDocKind();
+    const playbook = isPlaybookKind();
     docFields.hidden = !doc;
-    fileInput.accept = doc ? DOC_ACCEPT : FORM_ACCEPT;
-    fileInput.multiple = !doc;
-    fileInput.setAttribute("aria-label", doc ? "Document" : "Session Capture Form");
-    uploadBtn.textContent = doc ? "Upload document" : "Upload form";
+    fileInput.accept = doc || playbook ? DOC_ACCEPT : FORM_ACCEPT;
+    fileInput.multiple = !doc && !playbook;
+    fileInput.setAttribute(
+      "aria-label",
+      playbook ? "Client playbook" : doc ? "Document" : "Session Capture Form",
+    );
+    uploadBtn.textContent = playbook ? "Upload playbook" : doc ? "Upload document" : "Upload form";
     kindHint.replaceChildren(
-      doc
-        ? "One .docx, .pdf, .txt or .md file, up to 5 MB. Uploading the same title again for this client replaces it; the earlier version stays in History."
-        : "One or more Word forms, up to 5 MB each. A new form for the same pillar replaces the earlier one; the earlier version stays in History.",
+      playbook
+        ? "The client's playbook as one .docx, .pdf, .txt or .md file, up to 5 MB. It is split by pillar on its \"Pillar 1: ...\" headings, and each pillar is tagged on its own. Next month's playbook replaces each pillar; the earlier version stays in History. It takes a few minutes."
+        : doc
+          ? "One .docx, .pdf, .txt or .md file, up to 5 MB. Uploading the same title again for this client replaces it; the earlier version stays in History."
+          : "One or more Word forms, up to 5 MB each. A new form for the same pillar replaces the earlier one; the earlier version stays in History.",
     );
   }
   kindForm.addEventListener("change", syncKind);
   kindDoc.addEventListener("change", syncKind);
+  kindPlaybook.addEventListener("change", syncKind);
   fileInput.addEventListener("change", () => {
     const f = fileInput.files?.[0];
     if (isDocKind() && f && !docTitle.value.trim()) docTitle.value = titleFromFileName(f.name);
@@ -966,7 +986,9 @@ export function createKnowledgeAdminPanel(deps) {
                 h(
                   "td",
                   {},
-                  r.kind === "document" && r.title ? `${r.title} (${r.fileName})` : r.fileName,
+                  (r.kind === "document" || r.kind === "playbook") && r.title
+                    ? `${r.title} (${r.fileName})`
+                    : r.fileName,
                 ),
                 all ? h("td", {}, r.clientName || "—") : null,
                 h("td", {}, r.pillar ? pillarLabel(r.pillar) : "—"),
@@ -1032,7 +1054,12 @@ export function createKnowledgeAdminPanel(deps) {
   /** @param {number} ms */
   const secs = (ms) => `${Math.max(0, Math.round(ms / 1000))}s`;
   /** @param {Job} j */
-  const jobLabel = (j) => (j.kind === "document" ? `"${j.title}" (${j.fileName})` : j.fileName);
+  const jobLabel = (j) =>
+    j.kind === "document"
+      ? `"${j.title}" (${j.fileName})`
+      : j.kind === "playbook"
+        ? `Playbook (${j.fileName})`
+        : j.fileName;
 
   function renderQueue() {
     const current = jobs.find((j) => j.status === "processing");
@@ -1192,25 +1219,37 @@ export function createKnowledgeAdminPanel(deps) {
         if (job.orgId === orgId()) void refreshLog();
         try {
           const r = await deps.ingest(
-            job.kind === "document"
+            job.kind === "playbook"
               ? {
                   orgId: job.orgId,
                   fileName: job.fileName,
                   fileBase64: job.fileBase64,
-                  kind: "document",
-                  title: job.title,
-                  ...(job.pillar ? { pillar: job.pillar } : {}),
+                  kind: "playbook",
                 }
-              : { orgId: job.orgId, fileName: job.fileName, fileBase64: job.fileBase64 },
+              : job.kind === "document"
+                ? {
+                    orgId: job.orgId,
+                    fileName: job.fileName,
+                    fileBase64: job.fileBase64,
+                    kind: "document",
+                    title: job.title,
+                    ...(job.pillar ? { pillar: job.pillar } : {}),
+                  }
+                : { orgId: job.orgId, fileName: job.fileName, fileBase64: job.fileBase64 },
           );
           const text =
-            job.kind === "document"
-              ? `Document "${job.title}" is now live for ${job.name}` +
+            job.kind === "playbook"
+              ? `Playbook "${job.fileName}" is now live for ${job.name}` +
                 (r.replacedChunks
-                  ? " (it replaced the earlier version, which is kept in History)."
+                  ? " (it replaced the earlier playbook, which is kept in History)."
                   : ".")
-              : `${pillarLabel(r.pillar ?? "")} form from ${r.sessionDate ?? "an unknown date"} is now live for ${job.name}` +
-                (r.replacedChunks ? " (it replaced the previous one)." : ".");
+              : job.kind === "document"
+                ? `Document "${job.title}" is now live for ${job.name}` +
+                  (r.replacedChunks
+                    ? " (it replaced the earlier version, which is kept in History)."
+                    : ".")
+                : `${pillarLabel(r.pillar ?? "")} form from ${r.sessionDate ?? "an unknown date"} is now live for ${job.name}` +
+                  (r.replacedChunks ? " (it replaced the previous one)." : ".");
           job.status = "live";
           job.message = text;
           job.fileBase64 = ""; // done with it; frees memory
@@ -1267,6 +1306,10 @@ export function createKnowledgeAdminPanel(deps) {
     const files = [...(fileInput.files ?? [])];
     if (isDocKind()) {
       await queueDocument(files[0]);
+      return;
+    }
+    if (isPlaybookKind()) {
+      await queuePlaybook(files[0]);
       return;
     }
     if (!files.length) {
@@ -1361,6 +1404,38 @@ export function createKnowledgeAdminPanel(deps) {
     void drain();
   }
 
+  /**
+   * Client playbook: one file, split by pillar on the server.
+   * @param {File | undefined} file
+   */
+  async function queuePlaybook(file) {
+    const problem = checkDocumentFile(file);
+    if (problem || !file) {
+      uploadMsg.replaceChildren(h("div", { class: "auth-error" }, problem ?? "Choose a playbook."));
+      return;
+    }
+    const name = select.selectedOptions[0]?.textContent ?? "";
+    jobs.push({
+      id: nextJobId++,
+      orgId: orgId(),
+      name,
+      fileName: file.name,
+      fileBase64: toBase64(await file.arrayBuffer()),
+      kind: "playbook",
+      status: "queued",
+    });
+    fileInput.value = "";
+    uploadMsg.replaceChildren(
+      h(
+        "div",
+        { class: "knowledge-hint" },
+        `The playbook "${file.name}" is uploading for ${name}. Each pillar is read and tagged, which takes a few minutes; you'll get a notification when it's live.`,
+      ),
+    );
+    renderJobs();
+    void drain();
+  }
+
   // ── Test question ────────────────────────────────────────────────────
   const question = /** @type {HTMLInputElement} */ (
     h("input", {
@@ -1441,6 +1516,7 @@ export function createKnowledgeAdminPanel(deps) {
         h("span", { class: "settings-form-label" }, "What are you uploading?"),
         h("label", { for: "knowledge-kind-form" }, [kindForm, " Session Capture Form"]),
         h("label", { for: "knowledge-kind-doc" }, [kindDoc, " Other document"]),
+        h("label", { for: "knowledge-kind-playbook" }, [kindPlaybook, " Client playbook"]),
       ],
     ),
     docFields,

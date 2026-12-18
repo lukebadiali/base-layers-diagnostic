@@ -15,7 +15,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { validateInput } from "../util/zod-helpers.js";
 import { CONFIG_COLLECTION, readClientAccess } from "./config";
-import type { Answerer, Turn } from "./answer";
+import { ANSWER_LENGTHS, type Answerer, type AnswerLength, type Turn } from "./answer";
 import { askAcrossClients, askKnowledge, type AskResult, type ResolvedScope } from "./ask";
 import type { Describer } from "./describer";
 import { cleanTitle, EditError, listVersions, updateDocument, type RecordView } from "./edit";
@@ -23,6 +23,7 @@ import type { Embedder } from "./embedder";
 import { extensionOf } from "./extract";
 import { FormError } from "./form";
 import { ingestDocument, ingestSessionForm, type IngestResult } from "./ingest";
+import { ingestPlaybook } from "./playbook";
 import {
   ALL_CLIENTS_ORG,
   finishUpload,
@@ -111,8 +112,11 @@ const IngestInput = z
     fileName: z.string().min(1).max(200),
     fileBase64: z.string().min(1),
     /** Omitted = a Session Capture Form, as before the scope-gaps build. */
-    kind: z.enum(["session_form", "document"]).optional(),
-    /** Documents: the title the record is kept under; the same title replaces it. Defaults to the file name. */
+    kind: z.enum(["session_form", "document", "playbook"]).optional(),
+    /**
+     * Documents: the title the record is kept under; the same title replaces it. Defaults to the file name.
+     * Playbooks: the base of each pillar record's title ("Playbook: Pillar 3: ..."). Defaults to "Playbook".
+     */
     title: z.string().min(1).max(200).optional(),
     pillar: z.enum(PILLARS).optional(),
   })
@@ -122,6 +126,8 @@ const IngestInput = z
       if (v.title !== undefined || v.pillar !== undefined) {
         ctx.addIssue({ code: "custom", path: ["kind"], message: "title and pillar are for documents; a form carries its own" });
       }
+    } else if (v.kind === "playbook" && v.pillar !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["pillar"], message: "a playbook covers every pillar; it takes no pillar" });
     } else if (!extensionOf(v.fileName)) {
       ctx.addIssue({ code: "custom", path: ["fileName"], message: "must be a .docx, .pdf, .txt or .md file" });
     }
@@ -142,7 +148,7 @@ export async function handleIngest(
   const kind = input.kind ?? "session_form";
   const file = Buffer.from(input.fileBase64, "base64");
   if (file.length === 0 || file.length > MAX_UPLOAD_BYTES) {
-    throw new HttpsError("invalid-argument", kind === "document" ? "File must be under 5 MB" : "File must be a .docx under 5 MB");
+    throw new HttpsError("invalid-argument", kind === "session_form" ? "File must be a .docx under 5 MB" : "File must be under 5 MB");
   }
   // .docx is a zip; anything else is rejected before it reaches the parser.
   // Documents are checked by their own type in extract.ts.
@@ -150,9 +156,9 @@ export async function handleIngest(
     throw new HttpsError("invalid-argument", "File is not a .docx document");
   }
   let title = "";
-  if (kind === "document") {
+  if (kind !== "session_form") {
     try {
-      title = cleanTitle(input.title ?? titleFromFileName(input.fileName));
+      title = cleanTitle(input.title ?? (kind === "playbook" ? "Playbook" : titleFromFileName(input.fileName)));
     } catch (err) {
       throw new HttpsError("invalid-argument", err instanceof Error ? err.message : "Invalid title");
     }
@@ -177,7 +183,7 @@ export async function handleIngest(
     const meta = {
       orgId: input.orgId,
       clientName,
-      documentType: kind === "document" ? ("document" as const) : ("session_form" as const),
+      documentType: kind === "session_form" ? ("session_form" as const) : ("document" as const),
       uploadedBy: who.uid,
       uploadedAt: startedAt,
       sourceFileName: input.fileName,
@@ -185,9 +191,11 @@ export async function handleIngest(
     };
     const ingestDeps = { ...deps, customTags: await activeCustomTags(deps.db) };
     const result =
-      kind === "document"
-        ? await ingestDocument(ingestDeps, file, meta, { title, ...(input.pillar ? { pillar: input.pillar } : {}) })
-        : await ingestSessionForm(ingestDeps, file, meta);
+      kind === "playbook"
+        ? await ingestPlaybook(ingestDeps, file, meta, { title })
+        : kind === "document"
+          ? await ingestDocument(ingestDeps, file, meta, { title, ...(input.pillar ? { pillar: input.pillar } : {}) })
+          : await ingestSessionForm(ingestDeps, file, meta);
     await finishUpload(deps.db, uploadId, {
       status: "succeeded",
       pillar: result.pillar,
@@ -239,6 +247,12 @@ const AskInput = z.object({
    * question (resolve.ts).
    */
   scope: z.enum(["client", "all", "auto"]).optional(),
+  /**
+   * Answer length (17 Dec call): "small" (the default, as before), "medium" or
+   * "large". The page asks for small first and for the others when the reader
+   * clicks them, with the same question, history and context.
+   */
+  length: z.enum(ANSWER_LENGTHS as [AnswerLength, ...AnswerLength[]]).optional(),
   /** Staff "auto" only: the orgs the conversation was last about, sent back by the page. Validated in resolve.ts. */
   contextOrgIds: z.array(z.string().min(1).max(128)).max(MAX_CONTEXT_ORGS).optional(),
 });
@@ -251,6 +265,8 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
   const input = validateInput(AskInput, data ?? {});
   const staff = STAFF.has(caller.role);
   const history = input.history ?? [];
+  // Carried in the log extras so every path below asks and logs with it.
+  const lengthExtra: LogExtra = input.length && input.length !== "small" ? { length: input.length } : {};
 
   if (!staff) {
     // Clients: scope "auto"/"client" and contextOrgIds are ignored; the org is
@@ -266,18 +282,26 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
     // The internal BeDeveloped workspace is staff only, whatever a token says.
     if (caller.orgId === INTERNAL_ORG_ID) throw new HttpsError("permission-denied", "Not your organisation");
     const clientName = await clientNameFor(deps.db, caller.orgId);
-    return askOne(deps, caller, { orgId: caller.orgId, clientName, question: input.question, pillar: input.pillar, history });
+    return askOne(
+      deps,
+      caller,
+      { orgId: caller.orgId, clientName, question: input.question, pillar: input.pillar, history },
+      lengthExtra,
+    );
   }
 
   if (input.scope === "all") {
     if (input.orgId || input.pillar) {
       throw new HttpsError("invalid-argument", "An all-clients question takes no orgId or pillar");
     }
-    return withResolved(await askMany(deps, caller, input.question, history), { mode: "all", orgs: [] });
+    return withResolved(await askMany(deps, caller, input.question, history, undefined, lengthExtra), {
+      mode: "all",
+      orgs: [],
+    });
   }
 
   if (input.scope === "auto" || (input.scope === undefined && !input.orgId)) {
-    return askAuto(deps, caller, input.question, history, input.contextOrgIds, input.pillar);
+    return askAuto(deps, caller, input.question, history, input.contextOrgIds, input.pillar, lengthExtra);
   }
 
   if (!input.orgId) throw new HttpsError("invalid-argument", "orgId is required");
@@ -288,7 +312,7 @@ export async function handleAsk(deps: HandlerDeps, caller: Caller | null, data: 
     question: input.question,
     pillar: input.pillar,
     history,
-  });
+  }, lengthExtra);
   return withResolved(result, {
     mode: input.orgId === INTERNAL_ORG_ID ? "internal" : "client",
     orgs: [{ id: input.orgId, name: clientName }],
@@ -306,6 +330,7 @@ async function askAuto(
   history: Turn[],
   contextOrgIds: string[] | undefined,
   pillar: (typeof PILLARS)[number] | undefined,
+  lengthExtra: LogExtra = {},
 ): Promise<AskResult> {
   const orgs = await listNamedOrgs(deps.db);
   const resolution = resolveScope({
@@ -315,7 +340,7 @@ async function askAuto(
     orgs,
   });
   const resolved: ResolvedScope = { mode: resolution.mode, orgs: resolution.orgs };
-  const logExtra = { resolvedMode: resolution.mode, resolvedFrom: resolution.from };
+  const logExtra: LogExtra = { resolvedMode: resolution.mode, resolvedFrom: resolution.from, ...lengthExtra };
 
   if (resolution.mode === "all") {
     return withResolved(await askMany(deps, caller, question, history, undefined, logExtra), resolved);
@@ -339,7 +364,7 @@ function withResolved(result: AskResult, resolved: ResolvedScope): AskResult {
   return { ...result, resolved };
 }
 
-type LogExtra = Pick<QueryLogEntry, "resolvedMode" | "resolvedFrom">;
+type LogExtra = Pick<QueryLogEntry, "resolvedMode" | "resolvedFrom" | "length">;
 
 /** One org: a client's own, or the one staff named or picked. Logged under that orgId. */
 async function askOne(
@@ -371,6 +396,7 @@ async function askOne(
       includeSources: staff,
       history: q.history,
       staff,
+      ...(logExtra.length ? { length: logExtra.length } : {}),
     });
     await logQuery(deps.db, {
       ...base,
@@ -432,7 +458,12 @@ async function askMany(
     ...logExtra,
   };
   try {
-    const result = await askAcrossClients(deps, { question, history, ...(orgIds ? { orgIds } : {}) });
+    const result = await askAcrossClients(deps, {
+      question,
+      history,
+      ...(orgIds ? { orgIds } : {}),
+      ...(logExtra.length ? { length: logExtra.length } : {}),
+    });
     await logQuery(deps.db, {
       ...base,
       ...rewriteLog(result),

@@ -5412,6 +5412,46 @@ ul.knowledge-answer-text li + li {
   font-weight: 500;
   line-height: 1.4;
 }
+/* Answer length switch (Small / Medium / Large), 17 Dec 2026 call */
+.agent-lengths {
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  margin: 8px 0 4px;
+  padding: 2px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.agent-length {
+  background: transparent;
+  border: 0;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.agent-length:hover {
+  color: var(--ink);
+}
+.agent-length.is-active {
+  background: #fff;
+  color: var(--brand-ink);
+  box-shadow: var(--shadow-sm);
+}
+.agent-length:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.agent-answer-heading {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-ink);
+}
 .agent-answer,
 .agent-msg-agent .agent-answer.knowledge-answer-text {
   display: flex;

@@ -37,13 +37,14 @@ export function sourceLabel(s) {
 }
 
 /**
- * @typedef {{ kind: "p", text: string } | { kind: "ul", items: string[] }} AnswerBlock
+ * @typedef {{ kind: "p", text: string } | { kind: "h", text: string } | { kind: "ul", items: string[] }} AnswerBlock
  */
 
 /**
  * An answer as blocks for the conversational agent: the lead sentence(s) as
  * paragraphs and any "- " lines as one bullet list, in the order they come
- * (the server writes a lead answer plus at most four short bullets).
+ * (the server writes a lead answer plus at most four short bullets). Medium
+ * answers have more bullets; large ones also "### " headings ({ kind: "h" }).
  * @param {string} answer
  * @returns {AnswerBlock[]}
  */
@@ -53,14 +54,20 @@ export function answerBlocks(answer) {
   for (const raw of String(answer ?? "").split("\n")) {
     const line = raw.trim();
     if (!line) continue;
-    const bullet = /^[-•*]\s+/.test(line);
+    // Large answers organise detail under "### " headings; bold markers are dropped (text only).
+    const heading = /^#{1,4}\s+(.+)$/.exec(line);
+    if (heading) {
+      out.push({ kind: "h", text: heading[1].replace(/\*\*(.+?)\*\*/g, "$1").trim() });
+      continue;
+    }
+    const bullet = /^[-•*]\s+/.test(line) && !/^\*\*/.test(line);
     const last = out[out.length - 1];
     if (bullet) {
-      const item = line.replace(/^[-•*]\s+/, "");
+      const item = line.replace(/^[-•*]\s+/, "").replace(/\*\*(.+?)\*\*/g, "$1");
       if (last && last.kind === "ul") last.items.push(item);
       else out.push({ kind: "ul", items: [item] });
     } else {
-      out.push({ kind: "p", text: line });
+      out.push({ kind: "p", text: line.replace(/\*\*(.+?)\*\*/g, "$1") });
     }
   }
   return out;

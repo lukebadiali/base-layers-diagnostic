@@ -8,7 +8,8 @@ import { functions, httpsCallable } from "../firebase/functions.js";
 
 // Just over the server's 540s limit, so the server's own error arrives first.
 const ingestCallable = httpsCallable(functions, "knowledgeIngest", { timeout: 550_000 });
-const askCallable = httpsCallable(functions, "knowledgeAsk", { timeout: 70_000 });
+// A large answer can take well over a minute (knowledgeAsk allows 120s).
+const askCallable = httpsCallable(functions, "knowledgeAsk", { timeout: 130_000 });
 const uploadsCallable = httpsCallable(functions, "knowledgeUploads");
 const coverageCallable = httpsCallable(functions, "knowledgeCoverage");
 const setStatusCallable = httpsCallable(functions, "knowledgeSetStatus", { timeout: 70_000 });
@@ -17,7 +18,7 @@ const usageCallable = httpsCallable(functions, "knowledgeUsageReport", { timeout
 const adminCallable = httpsCallable(functions, "knowledgeAdmin", { timeout: 130_000 });
 
 /**
- * @typedef {"session_form" | "document"} IngestKind
+ * @typedef {"session_form" | "document" | "playbook"} IngestKind
  * @typedef {{ id: string, orgId: string, clientName: string, fileName: string, uploadedBy: string,
  *   status: "processing" | "succeeded" | "failed", startedAt: string, finishedAt?: string,
  *   pillar?: string, sessionDate?: string, chunks?: number, replacedChunks?: number, error?: string,
@@ -83,7 +84,8 @@ export async function knowledgeIngest(input) {
  * test question and the dashboard box; `format` is accepted and ignored.
  * @param {{ orgId?: string, question: string, pillar?: string, format?: "bullets" | "short",
  *   scope?: "client" | "all" | "auto", contextOrgIds?: string[],
- *   history?: Array<{ question: string, answer: string }> }} input
+ *   history?: Array<{ question: string, answer: string }>,
+ *   length?: "small" | "medium" | "large" }} input
  * @returns {Promise<AskResult>}
  */
 export async function knowledgeAsk(input) {

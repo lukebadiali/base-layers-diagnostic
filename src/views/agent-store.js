@@ -31,15 +31,20 @@ export const SELF = "__self__";
  * @typedef {import("../cloud/knowledge.js").AskResult} AskResult
  * @typedef {import("../cloud/knowledge.js").AskResolved} AskResolved
  * @typedef {{ question: string, answer: string }} HistoryTurn
+ * @typedef {"small" | "medium" | "large"} AnswerLength
  * @typedef {{ question: string, scope?: "auto", history?: HistoryTurn[],
- *   contextOrgIds?: string[] }} AgentAskInput
+ *   contextOrgIds?: string[], length?: AnswerLength }} AgentAskInput
+ * @typedef {{ status: "pending" | "done" | "error", result?: AskResult, error?: string }} LengthView
  * @typedef {{ question: string, status: "pending" | "done" | "error",
  *   result?: AskResult, error?: string, errorCode?: string, askedAt?: number,
- *   answeredAt?: number, revealed?: boolean }} Turn
+ *   answeredAt?: number, revealed?: boolean, request?: AgentAskInput,
+ *   view?: AnswerLength, lengths?: Partial<Record<AnswerLength, LengthView>>,
+ *   rev?: number }} Turn
  * @typedef {{ turns: Turn[], pending: boolean, contextOrgIds: string[] }} Thread
  * @typedef {{
  *   thread: (key: string) => Thread,
  *   ask: (key: string, req: AgentAskInput, ask: (input: AgentAskInput) => Promise<AskResult>) => Promise<void>,
+ *   showLength: (turn: Turn, length: AnswerLength, ask: (input: AgentAskInput) => Promise<AskResult>) => Promise<void>,
  *   clear: (key: string) => void,
  *   subscribe: (fn: () => void) => () => void,
  *   reset: () => void,
@@ -112,13 +117,21 @@ export function createAgentStore() {
         if (t.contextOrgIds.length) full.contextOrgIds = [...t.contextOrgIds];
       }
       /** @type {Turn} */
-      const turn = { question: req.question, status: "pending", askedAt: Date.now() };
+      const turn = {
+        question: req.question,
+        status: "pending",
+        askedAt: Date.now(),
+        request: { ...full },
+        view: "small",
+        rev: 0,
+      };
       t.turns.push(turn);
       t.pending = true;
       emit();
       try {
         turn.result = await ask(full);
         turn.status = "done";
+        turn.lengths = { small: { status: "done", result: turn.result } };
         const ctx = contextFrom(turn.result?.resolved);
         if (ctx && threads.get(key) === t) t.contextOrgIds = ctx;
       } catch (err) {
@@ -130,6 +143,38 @@ export function createAgentStore() {
         turn.answeredAt = Date.now();
         // The thread may have been cleared by reset() meanwhile: only touch a live one.
         if (threads.get(key) === t) t.pending = false;
+        emit();
+      }
+    },
+    /**
+     * Show one answered turn at another length (17 Dec call: small, medium,
+     * large to compare). The same question, history and context are asked
+     * again with `length`; each length is fetched once and kept. The turn's
+     * own result (and so the history sent with later questions) stays the
+     * small answer.
+     */
+    async showLength(turn, length, ask) {
+      if (turn.status !== "done" || !turn.request) return;
+      turn.lengths ??= {};
+      turn.view = length;
+      turn.rev = (turn.rev ?? 0) + 1;
+      const have = turn.lengths[length];
+      if (have && have.status !== "error") {
+        emit();
+        return;
+      }
+      /** @type {LengthView} */
+      const view = { status: "pending" };
+      turn.lengths[length] = view;
+      emit();
+      try {
+        view.result = await ask({ ...turn.request, length });
+        view.status = "done";
+      } catch (err) {
+        view.status = "error";
+        view.error = /** @type {*} */ (err)?.message || "The agent couldn't answer just now.";
+      } finally {
+        turn.rev = (turn.rev ?? 0) + 1;
         emit();
       }
     },

@@ -128,7 +128,7 @@ describe("prompts", () => {
       expect(s).toMatch(/Use only facts in the excerpts/);
       expect(s).toMatch(/set answered to false and make answer one sentence/);
     }
-    expect(MAX_ANSWER_TOKENS).toBeLessThan(1500);
+    expect(MAX_ANSWER_TOKENS).toBeLessThanOrEqual(2000);
     expect(MAX_ANSWER_TOKENS).toBeGreaterThanOrEqual(600);
   });
 
